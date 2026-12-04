@@ -28,6 +28,13 @@
   </svg>
 {% endmacro %}
 
+{% macro news_icon() %}
+  <svg class="account-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M21 3 10.5 13.5"></path>
+    <path d="M21 3 14.5 21l-4-7.5L3 9.5z"></path>
+  </svg>
+{% endmacro %}
+
 {% macro go_icon() %}
   <svg class="account-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <rect x="3" y="4.5" width="18" height="15" rx="2.5"></rect>
@@ -85,6 +92,54 @@
         </li>
       {% endfor %}
     </ul>
+  {% endif %}
+</article>
+{% endmacro %}
+
+{% macro news_card(news) %}
+<article class="account news-card">
+  <div class="account-head">
+    <div class="account-title">
+      <span class="account-icon">{{ news_icon() }}</span>
+      <h2>خبررسان بله</h2>
+    </div>
+    <span class="chip chip-{{ news.chip_tone }}"><span class="chip-dot"></span>{{ news.chip_text }}</span>
+  </div>
+  <p class="account-sub">
+    {% if news.unit %}<bdi dir="ltr">{{ news.unit }}</bdi>{% else %}سرویس خبررسانی{% endif %}
+  </p>
+
+  {% if news.state == "unconfigured" %}
+    <div class="empty-state">
+      <p>واحد سرویس خبر تنظیم نشده است.</p>
+      <p class="empty-hint">
+        مقدار <code dir="ltr">VITALS_NEWS_UNIT</code>
+        را در فایل <code dir="ltr">.env</code> بگذارید و سرویس را دوباره راه‌اندازی کنید.
+      </p>
+    </div>
+  {% elif news.state in ("notfound", "error", "no_run") %}
+    <p class="notice notice-warn" role="status">{{ news.notice }}</p>
+  {% else %}
+    {% if news.state in ("running", "stuck") %}
+      {% set when = news.started_at %}
+    {% else %}
+      {% set when = news.last_run %}
+    {% endif %}
+    <div class="account-body">
+      <div class="main-card">
+        <div class="main-head">
+          <span class="main-label">{% if news.state in ("running", "stuck") %}شروع اجرا{% else %}آخرین اجرا{% endif %}</span>
+        </div>
+        <div class="main-value">{% if when %}{{ when|ago }}{% else %}—{% endif %}</div>
+      </div>
+      <div class="pkg-meta">
+        <span>{% if when %}{{ when|clock }}{% else %}—{% endif %}</span>
+        <span>{{ news.result_text }}</span>
+      </div>
+    </div>
+    {% if news.notice and news.state in ("failed", "stale", "stuck") %}
+      <p class="notice notice-error" role="status">{{ news.notice }}</p>
+    {% endif %}
   {% endif %}
 </article>
 {% endmacro %}

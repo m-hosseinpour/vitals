@@ -37,6 +37,7 @@ from .formatting import (
 from .opencode_go import GoUsageService
 from .pulse import read_pulse
 from .security import LoginThrottle, SecurityHeadersMiddleware
+from .unit import read_unit
 
 logger = logging.getLogger("vitals")
 
@@ -145,6 +146,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     read_disk, settings.disk_path, settings.disk_threshold_gib
                 ),
                 "pulse": await asyncio.to_thread(read_pulse, settings.pulse_path),
+                "news": await asyncio.to_thread(
+                    read_unit, settings.news_unit, settings.news_stale_minutes
+                ),
                 "csrf": auth.csrf_token(request),
                 "packages_url": settings.packages_url,
                 "updated_at": _latest(accounts),
@@ -172,6 +176,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     read_disk, settings.disk_path, settings.disk_threshold_gib
                 ),
                 "pulse": await asyncio.to_thread(read_pulse, settings.pulse_path),
+                "news": await asyncio.to_thread(
+                    read_unit, settings.news_unit, settings.news_stale_minutes
+                ),
                 "packages_url": settings.packages_url,
                 "updated_at": _latest(accounts),
                 "live": live,

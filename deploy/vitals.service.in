@@ -13,7 +13,8 @@ RestartSec=5s
 UMask=0077
 
 # The app reads its code, .env, the filesystem stats of VITALS_DISK_PATH, the Bale
-# crier's run log at VITALS_PULSE_PATH, and listens on loopback.
+# crier's run log at VITALS_PULSE_PATH, the news unit's state via
+# `systemctl --user show`, and listens on loopback.
 NoNewPrivileges=yes
 PrivateTmp=yes
 # PrivateDevices=yes needs privileges the per-user manager does not have on this

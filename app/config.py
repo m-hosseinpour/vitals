@@ -109,6 +109,8 @@ class Settings:
     disk_path: str
     disk_threshold_gib: float
     pulse_path: str
+    news_unit: str
+    news_stale_minutes: int
     cache_ttl: int
     retry_after: int
     http_timeout: float
@@ -182,6 +184,12 @@ def load_settings() -> Settings:
     # check: the crier may not have run yet, and the card has a state for that.
     pulse_path = _text("VITALS_PULSE_PATH")
 
+    # The news sender's systemd unit is read with `systemctl --user show`; an empty
+    # value leaves its card unconfigured. The timer interval is the unit's own, so
+    # the staleness limit is a setting rather than a value inferred here.
+    news_unit = _text("VITALS_NEWS_UNIT")
+    news_stale_minutes = _int("VITALS_NEWS_STALE_MINUTES", 30, low=5, high=10_080)
+
     session_idle_hours = _int("VITALS_SESSION_IDLE_HOURS", 168, low=1, high=720)
     session_max_hours = _int("VITALS_SESSION_MAX_HOURS", 720, low=1, high=8760)
     if session_max_hours < session_idle_hours:
@@ -203,6 +211,8 @@ def load_settings() -> Settings:
             "VITALS_DISK_THRESHOLD_GIB", 2.0, low=0.1, high=1_000_000
         ),
         pulse_path=pulse_path,
+        news_unit=news_unit,
+        news_stale_minutes=news_stale_minutes,
         cache_ttl=_int("VITALS_CACHE_TTL", 30, low=5, high=3600),
         retry_after=_int("VITALS_RETRY_AFTER", 120, low=5, high=3600),
         http_timeout=_float("VITALS_HTTP_TIMEOUT", 12, low=2, high=60),

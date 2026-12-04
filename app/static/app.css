@@ -212,9 +212,8 @@ code {
   margin-bottom: 14px;
 }
 
-/* The pulse list is grouped into two columns, so its card is about half as tall
-   and can share one row with the short disk card instead of leaving the space
-   under the disk empty. */
+/* The disk and news cards are single figures; the pulse list carries four rows
+   and the widths they need, so it gets the larger share. */
 .system {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -225,9 +224,22 @@ code {
 
 @media (min-width: 900px) {
   .system {
-    /* The disk card is one figure; the pulse list carries four rows and the
-       widths they need, so it gets the larger share. */
-    grid-template-columns: minmax(0, 0.8fr) minmax(0, 2.2fr);
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr) minmax(0, 2.3fr);
+  }
+}
+
+/* Three tiles at the narrow end of the wide layout leave the two single-figure
+   cards too little room for an icon beside the title. The icons are decorative,
+   so drop them there rather than wrapping both titles onto two lines. */
+@media (min-width: 900px) and (max-width: 1120px) {
+  .system .disk-card .account-icon,
+  .system .news-card .account-icon {
+    display: none;
+  }
+
+  .system .disk-card .account-sub,
+  .system .news-card .account-sub {
+    padding-inline-start: 0;
   }
 }
 
@@ -533,6 +545,28 @@ code {
 .system > .account > .empty-state,
 .system > .account > .notice {
   margin-block: auto;
+}
+
+/* The news card is one age over one result line. Its body grows to the row
+   height and centers, like the disk gauge, instead of leaving a gap below. */
+.news-card .account-body {
+  flex: 1;
+  align-content: center;
+}
+
+.news-card .account-sub {
+  overflow-wrap: anywhere;
+}
+
+.news-card .main-card {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  padding: 7px 10px;
+}
+
+.news-card .main-value {
+  font-size: 1.2rem;
 }
 
 .disk-card .main-card {
