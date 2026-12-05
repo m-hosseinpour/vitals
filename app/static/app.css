@@ -440,13 +440,8 @@ code {
   color: var(--muted);
 }
 
-/* Hormouz has one figure where AvalAI has packages, so the balance carries the
-   card instead of sitting at the same weight as the metadata. */
-.hormouz-card .main-value {
-  font-size: 1.45rem;
-  letter-spacing: -0.02em;
-}
-
+/* Keep the Hormouz balance on the same scale as the AvalAI main balance: the
+   two cards sit side by side and should read as a pair. */
 .hormouz-spend bdi {
   color: var(--ink);
   font-weight: 600;
