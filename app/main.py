@@ -33,7 +33,9 @@ from .formatting import (
     money,
     percent,
     short_countdown,
+    usd,
 )
+from .hormouz import HormouzCredit, HormouzService
 from .opencode_go import GoUsageService
 from .pulse import read_pulse
 from .security import LoginThrottle, SecurityHeadersMiddleware
@@ -54,6 +56,7 @@ templates.env.filters.update(
         "short_countdown": short_countdown,
         "ago": ago,
         "clock": clock,
+        "usd": usd,
     }
 )
 templates.env.globals["asset"] = asset
@@ -98,11 +101,15 @@ async def _read_form(request: Request) -> FormData | None:
         return None
 
 
-def _latest(accounts: tuple[AccountCredit, ...]):
+def _latest(accounts: tuple[AccountCredit | HormouzCredit, ...]):
     stamps = [
         account.fetched_at for account in accounts if account.fetched_at is not None
     ]
     return max(stamps) if stamps else None
+
+
+def _live_failed(live: bool, *credits) -> bool:
+    return live and any(getattr(credit, "error", "") for credit in credits)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -114,11 +121,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI):
         app.state.credit = CreditService(settings)
         app.state.go_usage = GoUsageService(settings)
+        app.state.hormouz = HormouzService(settings)
         try:
             yield
         finally:
             await app.state.credit.aclose()
             await app.state.go_usage.aclose()
+            await app.state.hormouz.aclose()
 
     app = FastAPI(
         title="Vitals",
@@ -132,9 +141,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def dashboard(request: Request, live: bool = False) -> HTMLResponse:
         if not auth.is_authenticated(request, settings):
             return RedirectResponse("/login", status_code=303)
-        accounts, go_accounts = await asyncio.gather(
+        accounts, go_accounts, hormouz = await asyncio.gather(
             request.app.state.credit.summary(live=live),
             request.app.state.go_usage.summary(live=live),
+            request.app.state.hormouz.summary(live=live),
         )
         return _render(
             request,
@@ -142,6 +152,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             {
                 "accounts": accounts,
                 "go_accounts": go_accounts,
+                "hormouz": hormouz,
                 "disk": await asyncio.to_thread(
                     read_disk, settings.disk_path, settings.disk_threshold_gib
                 ),
@@ -151,8 +162,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 ),
                 "csrf": auth.csrf_token(request),
                 "packages_url": settings.packages_url,
-                "updated_at": _latest(accounts),
+                "updated_at": _latest((*accounts, hormouz)),
                 "live": live,
+                "live_failed": _live_failed(live, *accounts, *go_accounts, hormouz),
             },
         )
 
@@ -162,9 +174,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             # A redirect here would be followed by fetch() and swap the login page
             # into the dashboard. A 401 lets the client navigate instead.
             return JSONResponse({"error": "unauthenticated"}, status_code=401)
-        accounts, go_accounts = await asyncio.gather(
+        accounts, go_accounts, hormouz = await asyncio.gather(
             request.app.state.credit.summary(live=live),
             request.app.state.go_usage.summary(live=live),
+            request.app.state.hormouz.summary(live=live),
         )
         return _render(
             request,
@@ -172,6 +185,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             {
                 "accounts": accounts,
                 "go_accounts": go_accounts,
+                "hormouz": hormouz,
                 "disk": await asyncio.to_thread(
                     read_disk, settings.disk_path, settings.disk_threshold_gib
                 ),
@@ -180,8 +194,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     read_unit, settings.news_unit, settings.news_stale_minutes
                 ),
                 "packages_url": settings.packages_url,
-                "updated_at": _latest(accounts),
+                "updated_at": _latest((*accounts, hormouz)),
                 "live": live,
+                "live_failed": _live_failed(live, *accounts, *go_accounts, hormouz),
             },
         )
 

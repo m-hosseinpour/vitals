@@ -21,6 +21,8 @@ DEFAULT_PACKAGES_URL = (
     "https://chat.avalai.ir/platform/billing/packages"
     "?marketplace&q=%DA%A9%D8%AF%D8%B1&sort=price"
 )
+DEFAULT_HORMOUZ_ENDPOINT = "https://api.hormouz.net/mcp"
+DEFAULT_HORMOUZ_BILLING_URL = "https://app.hormouz.net/billing"
 DEFAULT_GO_ENDPOINT = "https://opencode.ai/zen/go/v1/usage"
 
 
@@ -70,11 +72,30 @@ def _float(name: str, default: float, *, low: float, high: float) -> float:
     return value
 
 
+def _https_url(name: str, value: str) -> str:
+    try:
+        parts = urlsplit(value)
+        _ = parts.port
+    except ValueError as exc:
+        raise ConfigError(f"{name} must be an https:// URL") from exc
+    if parts.scheme != "https" or not parts.hostname:
+        raise ConfigError(f"{name} must be an https:// URL")
+    return value
+
+
 @dataclass(frozen=True)
 class AccountConfig:
     slot: str
     key: str
     label: str
+
+
+@dataclass(frozen=True)
+class HormouzConfig:
+    key: str
+    label: str
+    endpoint: str
+    billing_url: str
 
 
 @dataclass(frozen=True)
@@ -115,7 +136,7 @@ class Settings:
     retry_after: int
     http_timeout: float
     personal: AccountConfig
-    company: AccountConfig
+    hormouz: HormouzConfig
     go_endpoint: str
     go_cache_ttl: int
     go_personal: GoAccountConfig
@@ -159,6 +180,15 @@ def load_settings() -> Settings:
     packages_url = _text("AVALAI_PACKAGES_URL", DEFAULT_PACKAGES_URL)
     if not packages_url.startswith("https://"):
         raise ConfigError("AVALAI_PACKAGES_URL must be an https:// URL")
+
+    hormouz_endpoint = _https_url(
+        "HORMOUZ_MCP_ENDPOINT",
+        _text("HORMOUZ_MCP_ENDPOINT", DEFAULT_HORMOUZ_ENDPOINT),
+    )
+    hormouz_billing_url = _https_url(
+        "HORMOUZ_BILLING_URL",
+        _text("HORMOUZ_BILLING_URL", DEFAULT_HORMOUZ_BILLING_URL),
+    )
 
     # The Go usage endpoint is undocumented and may move; keeping it configurable
     # means a provider change does not need a code release.
@@ -221,10 +251,11 @@ def load_settings() -> Settings:
             key=_text("AVALAI_PERSONAL_API_KEY"),
             label=_text("AVALAI_PERSONAL_LABEL", "حساب اول"),
         ),
-        company=AccountConfig(
-            slot="company",
-            key=_text("AVALAI_COMPANY_API_KEY"),
-            label=_text("AVALAI_COMPANY_LABEL", "حساب دوم"),
+        hormouz=HormouzConfig(
+            key=_text("HORMOUZ_API_KEY"),
+            label=_text("HORMOUZ_LABEL", "هرمز"),
+            endpoint=hormouz_endpoint,
+            billing_url=hormouz_billing_url,
         ),
         go_endpoint=go_endpoint,
         # Go windows move slowly, and the client polls this endpoint less often

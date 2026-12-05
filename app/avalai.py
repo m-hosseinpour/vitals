@@ -279,7 +279,7 @@ class _CacheEntry:
 
 
 class CreditService:
-    """Fetches both accounts concurrently, with a short in-memory cache.
+    """Fetches the configured AvalAI account(s) concurrently, with a short cache.
 
     The cache keeps the dashboard from hitting AvalAI on every redraw, and a failed
     fetch is remembered for a while so a broken provider is not retried in a tight
@@ -299,7 +299,7 @@ class CreditService:
         )
         self._cache: dict[str, _CacheEntry] = {}
         self._locks: dict[str, asyncio.Lock] = {}
-        self._accounts = (settings.personal, settings.company)
+        self._accounts = (settings.personal,)
 
     async def aclose(self) -> None:
         await self._client.aclose()

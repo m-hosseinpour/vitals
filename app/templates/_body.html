@@ -3,13 +3,14 @@
   id="dashboard-content"
   data-updated-ago="{{ updated_at|ago }}"
   data-updated-clock="{{ updated_at|clock }}"
-  data-live-failed="{% if live and (accounts + go_accounts)|selectattr('error')|list %}1{% else %}0{% endif %}"
+  data-live-failed="{% if live_failed %}1{% else %}0{% endif %}"
 >
   <div class="go-accounts">
     {% for account in go_accounts %}{{ ui.go_account_card(account) }}{% endfor %}
   </div>
   <div class="accounts">
     {% for account in accounts %}{{ ui.account_card(account, packages_url) }}{% endfor %}
+    {{ ui.hormouz_card(hormouz) }}
   </div>
   <section class="system" aria-label="وضعیت ماشین">
     {{ ui.disk_card(disk) }}

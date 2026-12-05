@@ -43,6 +43,14 @@
   </svg>
 {% endmacro %}
 
+{% macro hormouz_icon() %}
+  <svg class="account-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <rect x="3" y="6" width="18" height="13" rx="2.5"></rect>
+    <path d="M3 10h18"></path>
+    <path d="M16.5 14.5h2"></path>
+  </svg>
+{% endmacro %}
+
 {% macro pulse_card(pulse) %}
 <article class="account">
   <div class="account-head">
@@ -343,5 +351,71 @@
   {% for warning in account.warnings %}
     <p class="notice notice-warn">{{ warning }}</p>
   {% endfor %}
+</article>
+{% endmacro %}
+
+{% macro hormouz_card(account) %}
+<article class="account hormouz-card">
+  <div class="account-head">
+    <div class="account-title">
+      <span class="account-icon">{{ hormouz_icon() }}</span>
+      <h2>{{ account.label }}</h2>
+    </div>
+    <div class="account-tools">
+      <span class="chip chip-{{ account.chip_tone }}"><span class="chip-dot"></span>{{ account.chip_text }}</span>
+      <a class="account-link" href="{{ account.billing_url }}" target="_blank" rel="noopener noreferrer" title="شارژ حساب هرمز">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 5v14"></path>
+          <path d="M5 12h14"></path>
+        </svg>
+        شارژ حساب
+      </a>
+    </div>
+  </div>
+  <p class="account-sub">
+    {{ account.source_text }}{% if account.fetched_at %} — {{ account.fetched_at|ago }} ({{ account.fetched_at|clock }}){% endif %}
+  </p>
+
+  {% if not account.configured %}
+    <div class="empty-state">
+      <p>کلید فقط‌خواندنی هرمز تنظیم نشده است.</p>
+      <p class="empty-hint">
+        یک کلید فقط‌خواندنی با دسترسی <code dir="ltr">account:read</code> بسازید، مقدار
+        <code dir="ltr">HORMOUZ_API_KEY</code> را در فایل <code dir="ltr">.env</code> بگذارید
+        و سرویس را دوباره راه‌اندازی کنید.
+      </p>
+    </div>
+  {% else %}
+    <div class="account-body">
+      <article class="main-card">
+        <div class="main-head">
+          <span class="main-label">موجودی</span>
+          {% if account.balance is not none and account.available is not none and account.balance != account.available %}
+            <span class="main-note">کل {{ account.balance|usd }}</span>
+          {% endif %}
+        </div>
+        <div class="main-value">
+          {% if account.available is none %}—{% else %}<bdi dir="ltr">{{ account.available|usd }}</bdi>{% endif %}
+        </div>
+      </article>
+      <div class="pkg-meta hormouz-spend">
+        <span>خرج امروز <bdi dir="ltr">{{ account.spend_today|usd }}</bdi></span>
+        <span>این ماه <bdi dir="ltr">{{ account.spend_this_month|usd }}</bdi></span>
+      </div>
+      {% if account.credit_limit and account.credit_limit > 0 %}
+        <div class="pkg-meta">
+          <span>خط اعتبار</span>
+          <bdi dir="ltr">{{ account.credit_limit|usd }}</bdi>
+        </div>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  {% if account.error %}
+    <p class="notice notice-warn" role="status">
+      {{ account.error }}
+      {% if account.source == "stale" %}اعداد از آخرین دریافت موفق هستند.{% endif %}
+    </p>
+  {% endif %}
 </article>
 {% endmacro %}

@@ -15,6 +15,19 @@ def money(value: float | None) -> str:
     return "—" if value is None else f"{value:,.0f}"
 
 
+def usd(value: float | None) -> str:
+    """A US-dollar amount: cents normally, more precision for a tiny balance."""
+    if value is None:
+        return "—"
+    if value == 0:
+        return "$0.00"
+    sign = "-" if value < 0 else ""
+    amount = abs(value)
+    if amount < 0.01:
+        return f"{sign}${amount:,.4f}"
+    return f"{sign}${amount:,.2f}"
+
+
 def percent(value: float | None) -> str:
     return "—" if value is None else f"{value:.0f}٪"
 
