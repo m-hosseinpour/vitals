@@ -218,12 +218,16 @@ def load_settings() -> Settings:
         _text("TARS_WALLET_URL", DEFAULT_TARS_WALLET_URL),
     )
     # The value is the whole Cookie request header, so a copied "Cookie:" prefix
-    # is accepted. A newline would be header injection and is refused.
+    # is accepted. HTTP header values are ASCII: a control byte would be header
+    # injection and a non-ASCII byte would make httpx raise while building the
+    # request, outside the card's error path.
     tars_cookie = _text("TARS_SESSION_COOKIE")
     if tars_cookie.lower().startswith("cookie:"):
         tars_cookie = tars_cookie[len("cookie:") :].strip()
-    if "\r" in tars_cookie or "\n" in tars_cookie:
-        raise ConfigError("TARS_SESSION_COOKIE must be a single line")
+    if any(ord(char) < 0x20 or ord(char) > 0x7E for char in tars_cookie):
+        raise ConfigError(
+            "TARS_SESSION_COOKIE must contain only printable ASCII characters"
+        )
 
     # The Go usage endpoint is undocumented and may move; keeping it configurable
     # means a provider change does not need a code release.

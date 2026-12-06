@@ -300,7 +300,7 @@ class TarsService:
             )
         except httpx.TimeoutException as exc:
             raise FetchError("تارس در زمان مقرر پاسخ نداد.") from exc
-        except httpx.HTTPError as exc:
+        except (httpx.HTTPError, UnicodeError) as exc:
             logger.warning("Tars request failed: %s", type(exc).__name__)
             raise FetchError("دسترسی به تارس برقرار نشد.") from exc
 
