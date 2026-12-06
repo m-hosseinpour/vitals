@@ -10,7 +10,7 @@
   </div>
   <div class="accounts">
     {% for account in accounts %}{{ ui.account_card(account, packages_url) }}{% endfor %}
-    {{ ui.hormouz_card(hormouz) }}
+    {% if credit_provider == "tars" %}{{ ui.tars_card(credit) }}{% else %}{{ ui.hormouz_card(credit) }}{% endif %}
   </div>
   <section class="system" aria-label="وضعیت ماشین">
     {{ ui.disk_card(disk) }}

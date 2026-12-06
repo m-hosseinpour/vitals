@@ -23,7 +23,10 @@ DEFAULT_PACKAGES_URL = (
 )
 DEFAULT_HORMOUZ_ENDPOINT = "https://api.hormouz.net/mcp"
 DEFAULT_HORMOUZ_BILLING_URL = "https://app.hormouz.net/billing"
+DEFAULT_TARS_WALLET_ENDPOINT = "https://tars.chat/api/wallet"
+DEFAULT_TARS_WALLET_URL = "https://tars.chat/wallet"
 DEFAULT_GO_ENDPOINT = "https://opencode.ai/zen/go/v1/usage"
+CREDIT_PROVIDERS = ("hormouz", "tars")
 
 
 class ConfigError(RuntimeError):
@@ -99,6 +102,14 @@ class HormouzConfig:
 
 
 @dataclass(frozen=True)
+class TarsConfig:
+    cookie: str
+    label: str
+    endpoint: str
+    wallet_url: str
+
+
+@dataclass(frozen=True)
 class GoAccountConfig:
     slot: str
     key: str
@@ -135,8 +146,10 @@ class Settings:
     cache_ttl: int
     retry_after: int
     http_timeout: float
+    credit_provider: str
     personal: AccountConfig
     hormouz: HormouzConfig
+    tars: TarsConfig
     go_endpoint: str
     go_cache_ttl: int
     go_personal: GoAccountConfig
@@ -189,6 +202,28 @@ def load_settings() -> Settings:
         "HORMOUZ_BILLING_URL",
         _text("HORMOUZ_BILLING_URL", DEFAULT_HORMOUZ_BILLING_URL),
     )
+
+    credit_provider = _text("VITALS_CREDIT_PROVIDER", "hormouz").lower()
+    if credit_provider not in CREDIT_PROVIDERS:
+        raise ConfigError(
+            "VITALS_CREDIT_PROVIDER must be one of: " + ", ".join(CREDIT_PROVIDERS)
+        )
+
+    tars_endpoint = _https_url(
+        "TARS_WALLET_ENDPOINT",
+        _text("TARS_WALLET_ENDPOINT", DEFAULT_TARS_WALLET_ENDPOINT),
+    )
+    tars_wallet_url = _https_url(
+        "TARS_WALLET_URL",
+        _text("TARS_WALLET_URL", DEFAULT_TARS_WALLET_URL),
+    )
+    # The value is the whole Cookie request header, so a copied "Cookie:" prefix
+    # is accepted. A newline would be header injection and is refused.
+    tars_cookie = _text("TARS_SESSION_COOKIE")
+    if tars_cookie.lower().startswith("cookie:"):
+        tars_cookie = tars_cookie[len("cookie:") :].strip()
+    if "\r" in tars_cookie or "\n" in tars_cookie:
+        raise ConfigError("TARS_SESSION_COOKIE must be a single line")
 
     # The Go usage endpoint is undocumented and may move; keeping it configurable
     # means a provider change does not need a code release.
@@ -246,6 +281,7 @@ def load_settings() -> Settings:
         cache_ttl=_int("VITALS_CACHE_TTL", 30, low=5, high=3600),
         retry_after=_int("VITALS_RETRY_AFTER", 120, low=5, high=3600),
         http_timeout=_float("VITALS_HTTP_TIMEOUT", 12, low=2, high=60),
+        credit_provider=credit_provider,
         personal=AccountConfig(
             slot="personal",
             key=_text("AVALAI_PERSONAL_API_KEY"),
@@ -256,6 +292,12 @@ def load_settings() -> Settings:
             label=_text("HORMOUZ_LABEL", "هرمز"),
             endpoint=hormouz_endpoint,
             billing_url=hormouz_billing_url,
+        ),
+        tars=TarsConfig(
+            cookie=tars_cookie,
+            label=_text("TARS_LABEL", "تارس"),
+            endpoint=tars_endpoint,
+            wallet_url=tars_wallet_url,
         ),
         go_endpoint=go_endpoint,
         # Go windows move slowly, and the client polls this endpoint less often
