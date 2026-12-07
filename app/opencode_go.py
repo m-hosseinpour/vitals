@@ -99,6 +99,7 @@ class GoUsage:
             return "تنظیم نشده"
         return {
             "healthy": "سالم",
+            "warn": "سالم",
             "near": "نزدیک سقف",
             "limited": "محدودشده",
             "unsubscribed": "بدون اشتراک",
@@ -111,7 +112,8 @@ class GoUsage:
             return "muted"
         return {
             "healthy": "ok",
-            "near": "warn",
+            "warn": "warn",
+            "near": "danger",
             "limited": "danger",
             "unsubscribed": "danger",
             "unreadable": "warn",
@@ -228,9 +230,9 @@ def _state(meters: tuple[Meter, ...]) -> str:
         return "limited"
     peak = max(meter.percent for meter in meters)
     if peak >= DANGER_PERCENT:
-        return "limited"
-    if peak >= WARN_PERCENT:
         return "near"
+    if peak >= WARN_PERCENT:
+        return "warn"
     return "healthy"
 
 
