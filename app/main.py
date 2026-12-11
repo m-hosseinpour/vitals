@@ -22,6 +22,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import auth
 from .avalai import AccountCredit, CreditService
+from .chatgpt import ChatGptService
 from .config import Settings, load_settings
 from .disk import read_disk
 from .formatting import (
@@ -37,9 +38,9 @@ from .formatting import (
 )
 from .hormouz import HormouzCredit, HormouzService
 from .opencode_go import GoUsageService
-from .tars import TarsCredit, TarsService
 from .pulse import read_pulse
 from .security import LoginThrottle, SecurityHeadersMiddleware
+from .tars import TarsCredit, TarsService
 from .unit import read_unit
 
 logger = logging.getLogger("vitals")
@@ -122,6 +123,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI):
         app.state.credit = CreditService(settings)
         app.state.go_usage = GoUsageService(settings)
+        app.state.chatgpt = ChatGptService(settings)
         app.state.hormouz = HormouzService(settings)
         app.state.tars = TarsService(settings)
         try:
@@ -129,6 +131,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         finally:
             await app.state.credit.aclose()
             await app.state.go_usage.aclose()
+            await app.state.chatgpt.aclose()
             await app.state.hormouz.aclose()
             await app.state.tars.aclose()
 
@@ -149,9 +152,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def dashboard(request: Request, live: bool = False) -> HTMLResponse:
         if not auth.is_authenticated(request, settings):
             return RedirectResponse("/login", status_code=303)
-        accounts, go_accounts, credit = await asyncio.gather(
+        accounts, go_accounts, chatgpt, credit = await asyncio.gather(
             request.app.state.credit.summary(live=live),
             request.app.state.go_usage.summary(live=live),
+            request.app.state.chatgpt.summary(live=live),
             credit_card(request, live=live),
         )
         return _render(
@@ -160,6 +164,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             {
                 "accounts": accounts,
                 "go_accounts": go_accounts,
+                "chatgpt": chatgpt,
                 "credit": credit,
                 "credit_provider": settings.credit_provider,
                 "disk": await asyncio.to_thread(
@@ -173,7 +178,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "packages_url": settings.packages_url,
                 "updated_at": _latest((*accounts, credit)),
                 "live": live,
-                "live_failed": _live_failed(live, *accounts, *go_accounts, credit),
+                "live_failed": _live_failed(
+                    live, *accounts, *go_accounts, chatgpt, credit
+                ),
             },
         )
 
@@ -183,9 +190,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             # A redirect here would be followed by fetch() and swap the login page
             # into the dashboard. A 401 lets the client navigate instead.
             return JSONResponse({"error": "unauthenticated"}, status_code=401)
-        accounts, go_accounts, credit = await asyncio.gather(
+        accounts, go_accounts, chatgpt, credit = await asyncio.gather(
             request.app.state.credit.summary(live=live),
             request.app.state.go_usage.summary(live=live),
+            request.app.state.chatgpt.summary(live=live),
             credit_card(request, live=live),
         )
         return _render(
@@ -194,6 +202,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             {
                 "accounts": accounts,
                 "go_accounts": go_accounts,
+                "chatgpt": chatgpt,
                 "credit": credit,
                 "credit_provider": settings.credit_provider,
                 "disk": await asyncio.to_thread(
@@ -206,7 +215,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "packages_url": settings.packages_url,
                 "updated_at": _latest((*accounts, credit)),
                 "live": live,
-                "live_failed": _live_failed(live, *accounts, *go_accounts, credit),
+                "live_failed": _live_failed(
+                    live, *accounts, *go_accounts, chatgpt, credit
+                ),
             },
         )
 

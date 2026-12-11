@@ -7,6 +7,7 @@
 >
   <div class="go-accounts">
     {% for account in go_accounts %}{{ ui.go_account_card(account) }}{% endfor %}
+    {{ ui.chatgpt_card(chatgpt) }}
   </div>
   <div class="accounts">
     {% for account in accounts %}{{ ui.account_card(account, packages_url) }}{% endfor %}

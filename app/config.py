@@ -26,6 +26,9 @@ DEFAULT_HORMOUZ_BILLING_URL = "https://app.hormouz.net/billing"
 DEFAULT_TARS_WALLET_ENDPOINT = "https://tars.chat/api/wallet"
 DEFAULT_TARS_WALLET_URL = "https://tars.chat/wallet"
 DEFAULT_GO_ENDPOINT = "https://opencode.ai/zen/go/v1/usage"
+DEFAULT_CHATGPT_SESSION_ENDPOINT = "https://chatgpt.com/api/auth/session"
+DEFAULT_CHATGPT_USAGE_ENDPOINT = "https://chatgpt.com/backend-api/wham/usage"
+DEFAULT_CHATGPT_USAGE_URL = "https://chatgpt.com/codex/settings/usage"
 CREDIT_PROVIDERS = ("hormouz", "tars")
 
 
@@ -86,6 +89,21 @@ def _https_url(name: str, value: str) -> str:
     return value
 
 
+def _cookie_header(name: str) -> str:
+    """Read a whole Cookie request header, tolerating a copied "Cookie:" prefix.
+
+    HTTP header values are ASCII: a control byte would be header injection and a
+    non-ASCII byte would make httpx raise while building the request, outside the
+    card's error path.
+    """
+    value = _text(name)
+    if value.lower().startswith("cookie:"):
+        value = value[len("cookie:") :].strip()
+    if any(ord(char) < 0x20 or ord(char) > 0x7E for char in value):
+        raise ConfigError(f"{name} must contain only printable ASCII characters")
+    return value
+
+
 @dataclass(frozen=True)
 class AccountConfig:
     slot: str
@@ -107,6 +125,15 @@ class TarsConfig:
     label: str
     endpoint: str
     wallet_url: str
+
+
+@dataclass(frozen=True)
+class ChatGptConfig:
+    cookie: str
+    label: str
+    session_endpoint: str
+    usage_endpoint: str
+    usage_url: str
 
 
 @dataclass(frozen=True)
@@ -150,6 +177,7 @@ class Settings:
     personal: AccountConfig
     hormouz: HormouzConfig
     tars: TarsConfig
+    chatgpt: ChatGptConfig
     go_endpoint: str
     go_cache_ttl: int
     go_personal: GoAccountConfig
@@ -216,17 +244,24 @@ def load_settings() -> Settings:
         "TARS_WALLET_URL",
         _text("TARS_WALLET_URL", DEFAULT_TARS_WALLET_URL),
     )
-    # The value is the whole Cookie request header, so a copied "Cookie:" prefix
-    # is accepted. HTTP header values are ASCII: a control byte would be header
-    # injection and a non-ASCII byte would make httpx raise while building the
-    # request, outside the card's error path.
-    tars_cookie = _text("TARS_SESSION_COOKIE")
-    if tars_cookie.lower().startswith("cookie:"):
-        tars_cookie = tars_cookie[len("cookie:") :].strip()
-    if any(ord(char) < 0x20 or ord(char) > 0x7E for char in tars_cookie):
-        raise ConfigError(
-            "TARS_SESSION_COOKIE must contain only printable ASCII characters"
-        )
+    tars_cookie = _cookie_header("TARS_SESSION_COOKIE")
+
+    # ChatGPT has no API key; the card exchanges this web session cookie for a
+    # fresh access token. The endpoints are internal and may move, so both stay
+    # configurable.
+    chatgpt_cookie = _cookie_header("CHATGPT_SESSION_COOKIE")
+    chatgpt_session_endpoint = _https_url(
+        "CHATGPT_SESSION_ENDPOINT",
+        _text("CHATGPT_SESSION_ENDPOINT", DEFAULT_CHATGPT_SESSION_ENDPOINT),
+    )
+    chatgpt_usage_endpoint = _https_url(
+        "CHATGPT_USAGE_ENDPOINT",
+        _text("CHATGPT_USAGE_ENDPOINT", DEFAULT_CHATGPT_USAGE_ENDPOINT),
+    )
+    chatgpt_usage_url = _https_url(
+        "CHATGPT_USAGE_URL",
+        _text("CHATGPT_USAGE_URL", DEFAULT_CHATGPT_USAGE_URL),
+    )
 
     # The Go usage endpoint is undocumented and may move; keeping it configurable
     # means a provider change does not need a code release.
@@ -301,6 +336,13 @@ def load_settings() -> Settings:
             label=_text("TARS_LABEL", "تارس"),
             endpoint=tars_endpoint,
             wallet_url=tars_wallet_url,
+        ),
+        chatgpt=ChatGptConfig(
+            cookie=chatgpt_cookie,
+            label=_text("CHATGPT_LABEL", "ChatGPT Plus"),
+            session_endpoint=chatgpt_session_endpoint,
+            usage_endpoint=chatgpt_usage_endpoint,
+            usage_url=chatgpt_usage_url,
         ),
         go_endpoint=go_endpoint,
         # Go windows move slowly, and the client polls this endpoint less often

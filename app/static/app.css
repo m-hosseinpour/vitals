@@ -459,6 +459,11 @@ code {
   gap: 8px;
 }
 
+/* ChatGPT enforces two windows, not Go's three, so each gets a wider column. */
+.chatgpt-card .go-meters {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .go-meter {
   background: var(--surface-2);
   border: 1px solid var(--line);
@@ -1052,6 +1057,10 @@ input:focus-visible {
    short rows so the countdown and clock stay on one line each. */
 @media (max-width: 480px) {
   .go-meters {
+    grid-template-columns: 1fr;
+  }
+
+  .chatgpt-card .go-meters {
     grid-template-columns: 1fr;
   }
 }
