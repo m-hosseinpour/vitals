@@ -153,7 +153,6 @@ class Settings:
     go_endpoint: str
     go_cache_ttl: int
     go_personal: GoAccountConfig
-    go_company: GoAccountConfig
 
     @property
     def session_idle_seconds(self) -> int:
@@ -312,11 +311,5 @@ def load_settings() -> Settings:
             key=_text("OPENCODE_GO_PERSONAL_API_KEY"),
             workspace_id=_text("OPENCODE_GO_PERSONAL_WORKSPACE_ID"),
             label=_text("OPENCODE_GO_PERSONAL_LABEL", "OpenCode Go — شخصی"),
-        ),
-        go_company=GoAccountConfig(
-            slot="company",
-            key=_text("OPENCODE_GO_COMPANY_API_KEY"),
-            workspace_id=_text("OPENCODE_GO_COMPANY_WORKSPACE_ID"),
-            label=_text("OPENCODE_GO_COMPANY_LABEL", "OpenCode Go — شرکت"),
         ),
     )

@@ -318,7 +318,7 @@ class _CacheEntry:
 
 
 class GoUsageService:
-    """Fetches both Go accounts concurrently, with its own in-memory cache.
+    """Fetches the Go accounts concurrently, with its own in-memory cache.
 
     The cache keeps redraws off the provider, and a failed read is remembered for
     `VITALS_RETRY_AFTER`. A stale payload survives a failure and is labelled as the
@@ -337,7 +337,7 @@ class GoUsageService:
         )
         self._cache: dict[str, _CacheEntry] = {}
         self._locks: dict[str, asyncio.Lock] = {}
-        self._accounts = (settings.go_personal, settings.go_company)
+        self._accounts = (settings.go_personal,)
 
     async def aclose(self) -> None:
         await self._client.aclose()

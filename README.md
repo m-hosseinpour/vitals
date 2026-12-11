@@ -4,14 +4,13 @@
 
 ## بخش اول: مصرف OpenCode Go
 
-این بخش دو اشتراک OpenCode Go را نشان می‌دهد:
+این بخش یک اشتراک OpenCode Go را نشان می‌دهد:
 
 - اشتراک شخصی (`OPENCODE_GO_PERSONAL_API_KEY` و `OPENCODE_GO_PERSONAL_WORKSPACE_ID`)
-- اشتراک شرکت (`OPENCODE_GO_COMPANY_API_KEY` و `OPENCODE_GO_COMPANY_WORKSPACE_ID`)
 
-برچسب کارت‌ها با `OPENCODE_GO_PERSONAL_LABEL` و `OPENCODE_GO_COMPANY_LABEL` قابل تغییر است. هر حساب مستقل خوانده می‌شود؛ اگر کلید یا شناسهٔ workspace یکی خالی باشد، همان کارت فهرست دقیق متغیرهای ناقص را نشان می‌دهد و بقیهٔ داشبورد سالم می‌ماند.
+برچسب کارت با `OPENCODE_GO_PERSONAL_LABEL` قابل تغییر است. این حساب مستقل خوانده می‌شود؛ اگر کلید یا شناسهٔ workspace خالی باشد، همان کارت فهرست دقیق متغیرهای ناقص را نشان می‌دهد و بقیهٔ داشبورد سالم می‌ماند.
 
-برای هر حساب سه پنجره به همین ترتیب نمایش داده می‌شود:
+برای این حساب سه پنجره به همین ترتیب نمایش داده می‌شود:
 
 - پنجره ۵ ساعته (`rolling`)
 - هفتگی
@@ -160,8 +159,6 @@ $EDITOR .env
 ```dotenv
 OPENCODE_GO_PERSONAL_API_KEY=...
 OPENCODE_GO_PERSONAL_WORKSPACE_ID=wrk_example_personal
-OPENCODE_GO_COMPANY_API_KEY=...
-OPENCODE_GO_COMPANY_WORKSPACE_ID=wrk_example_company
 AVALAI_PERSONAL_API_KEY=...
 VITALS_CREDIT_PROVIDER=tars
 TARS_SESSION_COOKIE="__Host-...=...; ..."
@@ -269,7 +266,7 @@ systemctl --user restart vitals.service
 - **کارت اعتبار فعال:** `VITALS_CREDIT_PROVIDER=tars` کارت تارس و `VITALS_CREDIT_PROVIDER=hormouz` کارت هرمز را نشان می‌دهد. کد هر دو در برنامه می‌ماند و برگشتن فقط یک تغییر در `.env` و restart است.
 - **اعتبار تارس:** `TARS_SESSION_COOKIE` مقدار کامل هدر `Cookie` نشست پنل تارس است. این نشست ۱۰ روز پس از ورود منقضی می‌شود؛ بعد از آن دوباره از مرورگر بردارید. `TARS_WALLET_ENDPOINT` و `TARS_WALLET_URL` مسیر خواندن و لینک شارژ را تعیین می‌کنند.
 - **اعتبار هرمز:** `HORMOUZ_API_KEY` یک کلید فقط‌خواندنی با دسترسی `account:read` است؛ کلید معمولی مدل پاسخ ۴۰۱ یا ۴۰۳ می‌گیرد. `HORMOUZ_MCP_ENDPOINT` و `HORMOUZ_BILLING_URL` آدرس سرور MCP و لینک شارژ را تعیین می‌کنند.
-- **OpenCode Go:** برای هر کارت هم `OPENCODE_GO_*_API_KEY` و هم `OPENCODE_GO_*_WORKSPACE_ID` لازم است؛ یکی بدون دیگری کارت را «تنظیم نشده» می‌کند. برچسب‌ها با `OPENCODE_GO_PERSONAL_LABEL` و `OPENCODE_GO_COMPANY_LABEL` عوض می‌شوند.
+- **OpenCode Go:** هم `OPENCODE_GO_PERSONAL_API_KEY` و هم `OPENCODE_GO_PERSONAL_WORKSPACE_ID` لازم است؛ یکی بدون دیگری کارت را «تنظیم نشده» می‌کند. برچسب با `OPENCODE_GO_PERSONAL_LABEL` عوض می‌شود.
 - **endpoint و کش OpenCode Go:** `OPENCODE_GO_ENDPOINT` آدرس مصرف است و `OPENCODE_GO_CACHE_TTL` مدت کش آن را جدا از AvalAI تعیین می‌کند (پیش‌فرض ۳۰۰ ثانیه، بین ۳۰ تا ۳۶۰۰).
 - **نام کارت‌های AvalAI، تارس و هرمز:** `AVALAI_PERSONAL_LABEL`، `TARS_LABEL` و `HORMOUZ_LABEL`.
 - **لینک خرید بسته:** `AVALAI_PACKAGES_URL`؛ پیش‌فرض فروشگاه بسته‌های AvalAI است.
