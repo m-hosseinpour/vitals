@@ -2,8 +2,8 @@
 
 Hormouz's REST API does not expose the balance. The documented MCP server at
 `https://api.hormouz.net/mcp` has a `get_balance` tool that returns the prepaid
-balance, credit line and spend today/this month in USD. It needs a read-only
-account key (`account:read`), which cannot spend credit.
+balance and credit line in USD. It needs a read-only account key
+(`account:read`), which cannot spend credit.
 
 The balance is one JSON-RPC `tools/call`; the server returns the balance as a
 JSON string in the first text content item. Nothing here writes to the provider.
@@ -36,8 +36,6 @@ class HormouzCredit:
     available: float | None
     balance: float | None
     credit_limit: float | None
-    spend_today: float | None
-    spend_this_month: float | None
     error: str
     source: str
     fetched_at: datetime | None
@@ -105,8 +103,6 @@ def analyze(
     if available is None:
         available = balance
     credit_limit = _num(payload.get("credit_limit_usd"))
-    spend_today = _num(payload.get("spend_today_usd"))
-    spend_this_month = _num(payload.get("spend_this_month_usd"))
 
     if available is None:
         state = "unknown"
@@ -124,8 +120,6 @@ def analyze(
         available=available,
         balance=balance,
         credit_limit=credit_limit,
-        spend_today=spend_today,
-        spend_this_month=spend_this_month,
         error=error,
         source=source,
         fetched_at=fetched_at,
@@ -145,8 +139,6 @@ def _unconfigured(config: HormouzConfig) -> HormouzCredit:
         available=None,
         balance=None,
         credit_limit=None,
-        spend_today=None,
-        spend_this_month=None,
         error="",
         source="none",
         fetched_at=None,
@@ -167,8 +159,6 @@ def _unavailable(
         available=None,
         balance=None,
         credit_limit=None,
-        spend_today=None,
-        spend_this_month=None,
         error=error,
         source=source,
         fetched_at=fetched_at,

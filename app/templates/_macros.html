@@ -339,12 +339,6 @@
           {% if account.available is none %}—{% else %}<bdi dir="ltr">{{ account.available|usd }}</bdi>{% endif %}
         </div>
       </article>
-      {% if account.reserved and account.reserved > 0 %}
-        <div class="pkg-meta tars-reserved">
-          <span>در حال پردازش</span>
-          <bdi dir="ltr">{{ account.reserved|usd }}</bdi>
-        </div>
-      {% endif %}
     </div>
   {% endif %}
 
@@ -472,10 +466,6 @@
           {% if account.available is none %}—{% else %}<bdi dir="ltr">{{ account.available|usd }}</bdi>{% endif %}
         </div>
       </article>
-      <div class="pkg-meta hormouz-spend">
-        <span>خرج امروز <bdi dir="ltr">{{ account.spend_today|usd }}</bdi></span>
-        <span>این ماه <bdi dir="ltr">{{ account.spend_this_month|usd }}</bdi></span>
-      </div>
       {% if account.credit_limit and account.credit_limit > 0 %}
         <div class="pkg-meta">
           <span>خط اعتبار</span>

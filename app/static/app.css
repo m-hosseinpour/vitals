@@ -440,14 +440,6 @@ code {
   color: var(--muted);
 }
 
-/* Keep the credit detail on the same scale as the AvalAI main balance: the
-   cards sit side by side and should read as a pair. */
-.hormouz-spend bdi,
-.tars-reserved bdi {
-  color: var(--ink);
-  font-weight: 600;
-}
-
 .main-note {
   font-size: 0.7rem;
   color: var(--muted);
