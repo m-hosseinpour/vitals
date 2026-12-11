@@ -387,7 +387,7 @@
       <p>کلید API این بخش تنظیم نشده است.</p>
       <p class="empty-hint">
         مقدار
-        <code dir="ltr">AVALAI_{{ "PERSONAL" if account.slot == "personal" else "COMPANY" }}_API_KEY</code>
+        <code dir="ltr">AVALAI_{{ account.slot|upper }}_API_KEY</code>
         را در فایل <code dir="ltr">.env</code> بگذارید و سرویس را دوباره راه‌اندازی کنید.
       </p>
     </div>
