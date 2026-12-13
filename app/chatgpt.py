@@ -370,6 +370,18 @@ def _account_id(token: str) -> str | None:
     return account if isinstance(account, str) and account else None
 
 
+def _log_status(endpoint: str, response: httpx.Response) -> None:
+    """Record a failed provider response without its body, cookie, or token."""
+    detail = ""
+    if response.status_code == 429:
+        retry_after = response.headers.get("retry-after")
+        if retry_after:
+            detail = f" (Retry-After: {retry_after})"
+    logger.warning(
+        "ChatGPT %s returned HTTP %s%s", endpoint, response.status_code, detail
+    )
+
+
 # --- fetching ----------------------------------------------------------------
 
 
@@ -528,20 +540,24 @@ class ChatGptService:
             raise FetchError("دسترسی به ChatGPT برقرار نشد.") from exc
 
         if response.status_code in (401, 403):
+            _log_status("session endpoint", response)
             raise FetchError(
                 f"کوکی نشست ChatGPT رد شد (پاسخ {response.status_code}). "
                 "دوباره وارد chatgpt.com شوید و CHATGPT_SESSION_COOKIE را تازه کنید.",
                 state="login",
             )
         if response.is_redirect:
+            _log_status("session endpoint", response)
             raise FetchError(
                 "نشست ChatGPT منقضی شده است. دوباره وارد chatgpt.com شوید و "
                 "CHATGPT_SESSION_COOKIE را تازه کنید.",
                 state="login",
             )
         if response.status_code >= 400:
+            _log_status("session endpoint", response)
             raise FetchError(f"ChatGPT پاسخ {response.status_code} داد.")
         if response.headers.get("content-type", "").startswith("text/html"):
+            logger.warning("ChatGPT session endpoint returned an HTML page")
             raise FetchError(
                 "نشست ChatGPT منقضی شده است. دوباره وارد chatgpt.com شوید و "
                 "CHATGPT_SESSION_COOKIE را تازه کنید.",
@@ -556,6 +572,7 @@ class ChatGptService:
             raise FetchError("پاسخ نشست ChatGPT شکل مورد انتظار را نداشت.")
         token = payload.get("accessToken")
         if not isinstance(token, str) or not token:
+            logger.warning("ChatGPT session endpoint returned no access token")
             raise FetchError(
                 "نشست ChatGPT توکن دسترسی برنگرداند. دوباره وارد chatgpt.com "
                 "شوید و CHATGPT_SESSION_COOKIE را تازه کنید.",
@@ -588,25 +605,30 @@ class ChatGptService:
             raise FetchError("دسترسی به ChatGPT برقرار نشد.") from exc
 
         if response.status_code == 401:
+            _log_status("usage endpoint", response)
             raise FetchError(
                 "کوکی نشست ChatGPT رد شد (پاسخ 401). دوباره وارد chatgpt.com "
                 "شوید و CHATGPT_SESSION_COOKIE را تازه کنید.",
                 state="login",
             )
         if response.status_code == 403:
+            _log_status("usage endpoint", response)
             raise FetchError(
                 "ChatGPT درخواست را رد کرد (پاسخ 403)؛ کوکی نشست را تازه کنید.",
                 state="login",
             )
         if response.is_redirect:
+            _log_status("usage endpoint", response)
             raise FetchError(
                 "نشست ChatGPT منقضی شده است. دوباره وارد chatgpt.com شوید و "
                 "CHATGPT_SESSION_COOKIE را تازه کنید.",
                 state="login",
             )
         if response.status_code >= 400:
+            _log_status("usage endpoint", response)
             raise FetchError(f"ChatGPT پاسخ {response.status_code} داد.")
         if response.headers.get("content-type", "").startswith("text/html"):
+            logger.warning("ChatGPT usage endpoint returned an HTML page")
             raise FetchError(
                 "نشست ChatGPT منقضی شده است. دوباره وارد chatgpt.com شوید و "
                 "CHATGPT_SESSION_COOKIE را تازه کنید.",
