@@ -14,6 +14,9 @@
   // Give up on a request that never settles, or it would keep `busy` set and
   // swallow every later refresh without a trace.
   const REQUEST_TIMEOUT_MS = 30000;
+  // Coming back after this long means the cache is older than the user's
+  // patience, so the return refresh reads the providers instead of the cache.
+  const LIVE_AFTER_AWAY_MS = 30000;
   const refreshPath = dashboard.dataset.refreshUrl;
   const refreshButton = document.querySelector("[data-refresh]");
   const refreshLabel = refreshButton?.querySelector(".refresh-label");
@@ -66,7 +69,7 @@
     target.textContent = clock === "—" ? ago : `${ago} (${clock})`;
   }
 
-  async function refresh(manual) {
+  async function refresh(manual, live = manual) {
     if (document.hidden) {
       return;
     }
@@ -110,9 +113,10 @@
     let failed = false;
     try {
       const target = new URL(refreshPath, window.location.href);
-      // The auto poll can live with the server's cache. Pressing the button asks
-      // the server to read the provider now, past its cache and error backoff.
-      if (manual) {
+      // The between-polls refresh can live with the server's cache. A press and
+      // a return after a long absence ask the server to read the provider now,
+      // past its cache and error backoff.
+      if (live) {
         target.searchParams.set("live", "1");
       }
       const response = await fetch(target, {
@@ -196,27 +200,35 @@
   // A hidden tab neither polls nor receives updates; it may sit for hours.
   // Refresh the moment it comes back, rather than making the user wait for the
   // next interval tick, and skip that tick because lastFetch was just stamped.
+  // After a long absence the cached numbers are what the user came back to
+  // avoid, so that return reads the providers live instead.
+  let hiddenAt = document.hidden ? Date.now() : null;
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) {
-      refresh(false);
+    if (document.hidden) {
+      hiddenAt = Date.now();
+      return;
     }
+    const away = hiddenAt === null ? 0 : Date.now() - hiddenAt;
+    hiddenAt = null;
+    refresh(false, away >= LIVE_AFTER_AWAY_MS);
   });
 
   // The window can lose focus to another application while this tab stays
   // visible, and visibilitychange never fires for that. Require the blur so a
   // stray focus event — a new tab is focused on load, for instance — does not
   // fetch a page that was just loaded; a real return is always the pair.
-  let windowBlurred = false;
+  let blurredAt = null;
   window.addEventListener("blur", () => {
-    windowBlurred = true;
+    blurredAt = Date.now();
   });
   window.addEventListener("focus", () => {
-    if (!windowBlurred) {
+    if (blurredAt === null) {
       return;
     }
-    windowBlurred = false;
+    const away = Date.now() - blurredAt;
+    blurredAt = null;
     if (!document.hidden) {
-      refresh(false);
+      refresh(false, away >= LIVE_AFTER_AWAY_MS);
     }
   });
 })();
