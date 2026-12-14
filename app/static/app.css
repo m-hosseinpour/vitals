@@ -252,12 +252,6 @@ code {
   }
 }
 
-@media (min-width: 900px) {
-  .system {
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr) minmax(0, 2.3fr);
-  }
-}
-
 /* Three tiles at the narrow end of the wide layout leave the two single-figure
    cards too little room for an icon beside the title. The icons are decorative,
    so drop them there rather than wrapping both titles onto two lines. */
@@ -982,6 +976,19 @@ code {
   margin: 0;
   font-size: 0.8rem;
   color: var(--muted);
+}
+
+/* A panel that keeps showing numbers after a failed refresh says so in place:
+   the button's message resets, and an old number with no marker would look
+   fresh. */
+.panel-stale {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px dashed color-mix(in oklab, var(--warn) 45%, var(--line));
+  border-radius: 12px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 0.76rem;
 }
 
 .btn {

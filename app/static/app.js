@@ -34,7 +34,7 @@
     go: "OpenCode Go",
     chatgpt: "ChatGPT",
     avalai: "AvalAI",
-    credit: "اعتبار",
+    credit: "کارت اعتبار",
     system: "وضعیت ماشین",
   };
 
@@ -97,22 +97,29 @@
   }
 
   // A panel that has never loaded keeps its placeholders and says so; a panel
-  // that already shows numbers keeps them, and the button carries the failure.
+  // that already shows numbers gets an in-place notice, because the button's
+  // message resets and an old number with no marker would look fresh.
   function markFailure(panel) {
-    panel.classList.add("is-failed");
+    panel.removeAttribute("aria-busy");
     const body = panel.querySelector("[data-panel-body]");
     const skeleton = panel.querySelector(".panel-skeleton");
-    if (!skeleton) {
+    if (skeleton) {
+      skeleton.removeAttribute("aria-hidden");
+      const error = skeleton.querySelector(".skeleton-error");
+      if (error) {
+        error.hidden = false;
+      }
       return;
     }
-    skeleton.removeAttribute("aria-hidden");
-    const error = skeleton.querySelector(".skeleton-error");
-    if (error) {
-      error.hidden = false;
+    if (!body || body.querySelector(".panel-stale")) {
+      return;
     }
-    if (body) {
-      body.setAttribute("aria-busy", "false");
-    }
+    const notice = document.createElement("p");
+    notice.className = "panel-stale";
+    notice.setAttribute("role", "status");
+    notice.textContent =
+      "به‌روزرسانی این بخش ناموفق بود؛ اعداد قبلی نمایش داده می‌شوند.";
+    body.append(notice);
   }
 
   async function loadPanel(panel, live) {
@@ -121,6 +128,7 @@
     const dimTimer = window.setTimeout(() => {
       dimmed = true;
       panel.classList.add("is-working");
+      panel.setAttribute("aria-busy", "true");
     }, LOADING_DELAY_MS);
     const controller = new AbortController();
     const timeoutTimer = window.setTimeout(
@@ -155,7 +163,6 @@
       }
       const imported = document.importNode(next, true);
       panel.replaceChildren(imported);
-      panel.classList.remove("is-failed");
       updateHeaderTimestamp(imported);
       return {
         name,
@@ -171,6 +178,7 @@
       if (dimmed) {
         panel.classList.remove("is-working");
       }
+      panel.removeAttribute("aria-busy");
     }
   }
 
@@ -178,7 +186,7 @@
     const names = failures
       .map((failure) => PANEL_NAMES[failure.name] || failure.name)
       .join("، ");
-    return `دریافت ${names} ممکن نشد؛ اعداد قبلی همان بخش نمایش داده می‌شوند.`;
+    return `دریافت ${names} ممکن نشد؛ بخش‌های لودشده اعداد قبلی را نگه می‌دارند.`;
   }
 
   async function refresh(live, manual) {
