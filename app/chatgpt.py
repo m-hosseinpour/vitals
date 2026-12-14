@@ -604,17 +604,15 @@ class ChatGptService:
             logger.warning("ChatGPT usage request failed: %s", type(exc).__name__)
             raise FetchError("دسترسی به ChatGPT برقرار نشد.") from exc
 
-        if response.status_code == 401:
+        # The ChatGPT web app treats 401, 403, and 404 from this endpoint the
+        # same way: the session cannot read usage. A revoked or rotated
+        # session token can surface as a bare 404, so it means "sign in
+        # again", not "the response was malformed".
+        if response.status_code in (401, 403, 404):
             _log_status("usage endpoint", response)
             raise FetchError(
-                "کوکی نشست ChatGPT رد شد (پاسخ 401). دوباره وارد chatgpt.com "
-                "شوید و CHATGPT_SESSION_COOKIE را تازه کنید.",
-                state="login",
-            )
-        if response.status_code == 403:
-            _log_status("usage endpoint", response)
-            raise FetchError(
-                "ChatGPT درخواست را رد کرد (پاسخ 403)؛ کوکی نشست را تازه کنید.",
+                f"ChatGPT دسترسی به مصرف را رد کرد (پاسخ {response.status_code}). "
+                "دوباره وارد chatgpt.com شوید و CHATGPT_SESSION_COOKIE را تازه کنید.",
                 state="login",
             )
         if response.is_redirect:
