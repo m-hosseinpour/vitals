@@ -982,6 +982,7 @@ code {
    the button's message resets, and an old number with no marker would look
    fresh. */
 .panel-stale {
+  grid-column: 1 / -1;
   margin: 0;
   padding: 8px 12px;
   border: 1px dashed color-mix(in oklab, var(--warn) 45%, var(--line));
