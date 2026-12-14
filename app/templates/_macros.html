@@ -543,3 +543,11 @@
   {% endif %}
 </article>
 {% endmacro %}
+
+{# One panel's cards. The wrapper carries the timestamps the page header tracks,
+   so a panel that only knows its own last read does not have to know the others. #}
+{% macro panel_body(updated_at=None, live_failed=false) -%}
+<div class="panel-body" data-panel-body data-live-failed="{{ '1' if live_failed else '0' }}"{% if updated_at %} data-updated-at="{{ updated_at.isoformat() }}" data-updated-ago="{{ updated_at|ago }}" data-updated-clock="{{ updated_at|clock }}"{% endif %}>
+{{ caller() }}
+</div>
+{%- endmacro %}

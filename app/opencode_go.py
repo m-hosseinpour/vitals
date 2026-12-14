@@ -330,6 +330,7 @@ class GoUsageService:
         self._settings = settings
         self._client = httpx.AsyncClient(
             timeout=httpx.Timeout(settings.http_timeout, connect=5.0),
+            proxy=settings.go_proxy or None,
             follow_redirects=False,
             # Do not let an environment proxy silently receive the API keys.
             trust_env=False,

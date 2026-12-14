@@ -89,6 +89,25 @@ def _https_url(name: str, value: str) -> str:
     return value
 
 
+def _proxy_url(name: str, value: str) -> str:
+    """Read an explicit HTTP proxy for one provider; empty means no proxy.
+
+    The dashboard never reads the process environment's proxy variables, so that
+    provider keys cannot reach an unconfigured proxy; a provider that needs a
+    proxy has to name it here.
+    """
+    if not value:
+        return ""
+    try:
+        parts = urlsplit(value)
+        _ = parts.port
+    except ValueError as exc:
+        raise ConfigError(f"{name} must be an http:// or https:// proxy URL") from exc
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise ConfigError(f"{name} must be an http:// or https:// proxy URL")
+    return value
+
+
 def _cookie_header(name: str) -> str:
     """Read a whole Cookie request header, tolerating a copied "Cookie:" prefix.
 
@@ -179,6 +198,7 @@ class Settings:
     tars: TarsConfig
     chatgpt: ChatGptConfig
     go_endpoint: str
+    go_proxy: str
     go_cache_ttl: int
     go_personal: GoAccountConfig
 
@@ -277,6 +297,10 @@ def load_settings() -> Settings:
     if not go_url_valid:
         raise ConfigError("OPENCODE_GO_ENDPOINT must be an https:// URL")
 
+    # Empty keeps the Go client on the direct path, which is the default. A proxy
+    # is set only where the direct route to the provider is unusably slow.
+    go_proxy = _proxy_url("OPENCODE_GO_PROXY", _text("OPENCODE_GO_PROXY"))
+
     # No existence check: a mount can appear after the service starts, and the card
     # shows a read failure rather than the process refusing to boot.
     disk_path = _text("VITALS_DISK_PATH", "/")
@@ -345,6 +369,7 @@ def load_settings() -> Settings:
             usage_url=chatgpt_usage_url,
         ),
         go_endpoint=go_endpoint,
+        go_proxy=go_proxy,
         # Go windows move slowly, and the client polls this endpoint less often
         # than AvalAI credit, so it gets its own longer cache.
         go_cache_ttl=_int("OPENCODE_GO_CACHE_TTL", 300, low=30, high=3600),

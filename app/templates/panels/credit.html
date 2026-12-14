@@ -1,0 +1,4 @@
+{% import "_macros.html" as ui %}
+{% call ui.panel_body(updated_at=updated_at, live_failed=live_failed) %}
+  {% if credit_provider == "tars" %}{{ ui.tars_card(credit) }}{% else %}{{ ui.hormouz_card(credit) }}{% endif %}
+{% endcall %}

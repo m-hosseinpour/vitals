@@ -212,14 +212,44 @@ code {
   margin-bottom: 14px;
 }
 
+/* A panel is one provider's grid cell: it holds that provider's cards and
+   refreshes on its own, so a slow provider dims only its own cell. */
+.panel {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+/* The wrapper exists for the swap and the timestamps, not for layout: its cards
+   stay direct grid children of the panel, exactly as if it were not there. */
+.panel-body {
+  display: contents;
+}
+
+.panel .account {
+  opacity: 1;
+  transition: opacity 180ms ease;
+}
+
+.panel.is-working > .panel-body > .account {
+  opacity: 0.55;
+}
+
 /* The disk and news cards are single figures; the pulse list carries four rows
    and the widths they need, so it gets the larger share. */
 .system {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
-  align-items: stretch;
   margin-top: 14px;
+}
+
+.system > .panel {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+}
+
+@media (min-width: 900px) {
+  .system > .panel {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr) minmax(0, 2.3fr);
+  }
 }
 
 @media (min-width: 900px) {
@@ -542,13 +572,13 @@ code {
 /* Cards in the system row share one height, so a card whose message is short —
    the pulse's empty state, a disk error — centers that message instead of
    hugging the top of the taller card. */
-.system > .account {
+.system .account {
   display: flex;
   flex-direction: column;
 }
 
-.system > .account > .empty-state,
-.system > .account > .notice {
+.system .account > .empty-state,
+.system .account > .notice {
   margin-block: auto;
 }
 
@@ -886,14 +916,72 @@ code {
   }
 }
 
-#dashboard.is-refreshing #dashboard-content {
-  opacity: 0.55;
-  transition: opacity 180ms ease;
+@keyframes skeleton-sheen {
+  from {
+    background-position: 200% 0;
+  }
+
+  to {
+    background-position: -200% 0;
+  }
 }
 
-#dashboard-content {
-  opacity: 1;
-  transition: opacity 180ms ease;
+/* The first paint carries these instead of provider reads; the bar heights are
+   close enough to the real card that the numbers do not shift the grid much. */
+.panel-skeleton {
+  min-height: 156px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.skeleton-block {
+  display: block;
+  border-radius: 8px;
+  background: linear-gradient(
+    90deg,
+    var(--surface-2) 0%,
+    color-mix(in oklab, var(--line) 60%, var(--surface)) 50%,
+    var(--surface-2) 100%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-sheen 1.6s ease-in-out infinite;
+}
+
+.panel-skeleton .account-icon {
+  padding: 0;
+}
+
+.skeleton-title {
+  width: 8.5rem;
+  height: 14px;
+}
+
+.skeleton-chip {
+  width: 5.5rem;
+  height: 18px;
+  border-radius: 999px;
+  flex: 0 0 auto;
+}
+
+.skeleton-lines {
+  display: grid;
+  gap: 10px;
+  margin-top: auto;
+}
+
+.skeleton-line {
+  height: 10px;
+}
+
+.skeleton-line:last-child {
+  width: 62%;
+}
+
+.skeleton-error {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
 }
 
 .btn {

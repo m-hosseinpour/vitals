@@ -8,16 +8,18 @@
 
   const INTERVAL_MS = 30000;
   const CHECK_MS = 5000;
-  // A warm-cache poll answers in milliseconds; dimming the whole page for that
-  // long every thirty seconds would be worse than showing nothing.
+  // A warm-cache panel answers in milliseconds; dimming it for that long every
+  // thirty seconds would be worse than showing nothing.
   const LOADING_DELAY_MS = 250;
-  // Give up on a request that never settles, or it would keep `busy` set and
-  // swallow every later refresh without a trace.
+  // Give up on a panel that never settles, or it would stay dimmed and swallow
+  // the rest of the cycle without a trace.
   const REQUEST_TIMEOUT_MS = 30000;
   // Coming back after this long means the cache is older than the user's
   // patience, so the return refresh reads the providers instead of the cache.
   const LIVE_AFTER_AWAY_MS = 30000;
-  const refreshPath = dashboard.dataset.refreshUrl;
+
+  const panelUrl = dashboard.dataset.panelUrl;
+  const panels = Array.from(dashboard.querySelectorAll("[data-panel]"));
   const refreshButton = document.querySelector("[data-refresh]");
   const refreshLabel = refreshButton?.querySelector(".refresh-label");
 
@@ -28,9 +30,18 @@
     error: "ناموفق",
   };
 
+  const PANEL_NAMES = {
+    go: "OpenCode Go",
+    chatgpt: "ChatGPT",
+    avalai: "AvalAI",
+    credit: "اعتبار",
+    system: "وضعیت ماشین",
+  };
+
   let busy = false;
   let pendingManual = false;
   let lastFetch = Date.now();
+  let latestCredit = null;
   let resetTimer;
 
   function setButtonState(state, message = "") {
@@ -59,63 +70,67 @@
     }
   }
 
-  function updateHeaderTimestamp(container) {
+  // The header reports the newest successful read among the panels that carry a
+  // timestamp (the credit cards). Panels refresh independently, so every arrival
+  // is compared with the newest one seen so far.
+  function updateHeaderTimestamp(body) {
+    const iso = body.dataset.updatedAt;
+    if (!iso) {
+      return;
+    }
+    if (latestCredit !== null && iso < latestCredit.iso) {
+      return;
+    }
+    latestCredit = {
+      iso,
+      ago: body.dataset.updatedAgo || "—",
+      clock: body.dataset.updatedClock || "—",
+    };
     const target = document.querySelector("[data-updated-label]");
     if (!target) {
       return;
     }
-    const ago = container?.dataset.updatedAgo || "—";
-    const clock = container?.dataset.updatedClock || "—";
-    target.textContent = clock === "—" ? ago : `${ago} (${clock})`;
+    target.textContent =
+      latestCredit.clock === "—"
+        ? latestCredit.ago
+        : `${latestCredit.ago} (${latestCredit.clock})`;
   }
 
-  async function refresh(manual, live = manual) {
-    if (document.hidden) {
+  // A panel that has never loaded keeps its placeholders and says so; a panel
+  // that already shows numbers keeps them, and the button carries the failure.
+  function markFailure(panel) {
+    panel.classList.add("is-failed");
+    const body = panel.querySelector("[data-panel-body]");
+    const skeleton = panel.querySelector(".panel-skeleton");
+    if (!skeleton) {
       return;
     }
-    if (busy) {
-      // A poll is already in flight. Dropping the press would silently skip the
-      // live provider read, so queue it to run as soon as the poll finishes.
-      if (manual) {
-        pendingManual = true;
-      }
-      return;
+    skeleton.removeAttribute("aria-hidden");
+    const error = skeleton.querySelector(".skeleton-error");
+    if (error) {
+      error.hidden = false;
     }
-    busy = true;
-    // Stamped at the start, not the end: otherwise every poll would push the
-    // next one out by its own duration and the cadence would drift past 30s.
-    lastFetch = Date.now();
-
-    // The dim is the only sign that a refresh is running, so the automatic one
-    // shows it too: the press is not the only path that changes the numbers.
-    let loading = false;
-    const showLoading = () => {
-      if (loading) {
-        return;
-      }
-      loading = true;
-      setButtonState("loading");
-      dashboard.classList.add("is-refreshing");
-      dashboard.setAttribute("aria-busy", "true");
-    };
-    let loadingTimer;
-    if (manual) {
-      showLoading();
-    } else {
-      loadingTimer = window.setTimeout(showLoading, LOADING_DELAY_MS);
+    if (body) {
+      body.setAttribute("aria-busy", "false");
     }
+  }
 
+  async function loadPanel(panel, live) {
+    const name = panel.dataset.panel;
+    let dimmed = false;
+    const dimTimer = window.setTimeout(() => {
+      dimmed = true;
+      panel.classList.add("is-working");
+    }, LOADING_DELAY_MS);
     const controller = new AbortController();
     const timeoutTimer = window.setTimeout(
       () => controller.abort(),
       REQUEST_TIMEOUT_MS
     );
-    let failed = false;
     try {
-      const target = new URL(refreshPath, window.location.href);
-      // The between-polls refresh can live with the server's cache. A press and
-      // a return after a long absence ask the server to read the provider now,
-      // past its cache and error backoff.
+      const target = new URL(`${panelUrl}/${name}`, window.location.href);
+      // A press and a return after a long absence ask the server to read the
+      // provider now, past its cache and error backoff.
       if (live) {
         target.searchParams.set("live", "1");
       }
@@ -126,56 +141,105 @@
         signal: controller.signal,
       });
       if (response.status === 401) {
-        pendingManual = false;
         window.location.assign("/login");
-        return;
+        return { name, ok: false, liveFailed: false, unauthenticated: true };
       }
       if (!response.ok) {
         throw new Error("HTTP " + response.status);
       }
       const html = await response.text();
       const parsed = new DOMParser().parseFromString(html, "text/html");
-      const next = parsed.getElementById("dashboard-content");
-      const current = document.getElementById("dashboard-content");
-      if (!next || !current) {
-        throw new Error("missing dashboard content");
+      const next = parsed.querySelector("[data-panel-body]");
+      if (!next) {
+        throw new Error("missing panel body");
       }
       const imported = document.importNode(next, true);
-      current.replaceWith(imported);
+      panel.replaceChildren(imported);
+      panel.classList.remove("is-failed");
       updateHeaderTimestamp(imported);
-      if (manual) {
-        if (imported.dataset.liveFailed === "1") {
-          // A 200 can still mean the provider read failed and the server kept the
-          // last good numbers. That is not a successful live refresh.
-          setButtonState(
-            "error",
-            "دریافت زنده ممکن نشد؛ اعداد آخرین دریافت موفق نمایش داده می‌شوند."
-          );
-        } else {
-          setButtonState("success");
-        }
-      }
+      return {
+        name,
+        ok: true,
+        liveFailed: imported.dataset.liveFailed === "1",
+      };
     } catch (error) {
-      failed = true;
-      setButtonState("error", "به‌روزرسانی ممکن نشد؛ اعداد قبلی نمایش داده می‌شوند.");
+      markFailure(panel);
+      return { name, ok: false, liveFailed: false };
     } finally {
-      window.clearTimeout(loadingTimer);
+      window.clearTimeout(dimTimer);
       window.clearTimeout(timeoutTimer);
-      busy = false;
+      if (dimmed) {
+        panel.classList.remove("is-working");
+      }
+    }
+  }
+
+  function failureMessage(failures) {
+    const names = failures
+      .map((failure) => PANEL_NAMES[failure.name] || failure.name)
+      .join("، ");
+    return `دریافت ${names} ممکن نشد؛ اعداد قبلی همان بخش نمایش داده می‌شوند.`;
+  }
+
+  async function refresh(live, manual) {
+    if (document.hidden) {
+      return;
+    }
+    if (busy) {
+      // A cycle is already in flight. Dropping the press would silently skip the
+      // live provider read, so queue it to run as soon as the cycle finishes.
+      if (manual) {
+        pendingManual = true;
+      }
+      return;
+    }
+    busy = true;
+    // Stamped at the start, not the end: otherwise every poll would push the
+    // next one out by its own duration and the cadence would drift past 30s.
+    lastFetch = Date.now();
+
+    let loading = false;
+    const showLoading = () => {
       if (loading) {
-        dashboard.classList.remove("is-refreshing");
-        dashboard.removeAttribute("aria-busy");
-        // The auto poll has no "updated" flash, but a failure keeps its colour
-        // for a few seconds instead of vanishing the moment the summary ends.
-        // A manual run keeps the success or error state it just set.
-        if (!manual && !failed) {
-          setButtonState("idle");
-        }
+        return;
       }
-      if (pendingManual) {
-        pendingManual = false;
-        refresh(true);
-      }
+      loading = true;
+      setButtonState("loading");
+    };
+    let loadingTimer;
+    if (manual) {
+      showLoading();
+    } else {
+      loadingTimer = window.setTimeout(showLoading, LOADING_DELAY_MS);
+    }
+
+    const results = await Promise.all(
+      panels.map((panel) => loadPanel(panel, live))
+    );
+    window.clearTimeout(loadingTimer);
+    busy = false;
+
+    if (results.some((result) => result.unauthenticated)) {
+      pendingManual = false;
+      return;
+    }
+
+    const failures = results.filter(
+      (result) => !result.ok || result.liveFailed
+    );
+    if (failures.length) {
+      // A 200 can still mean the provider read failed and the server kept the
+      // last good numbers, so `liveFailed` counts as a failure here too.
+      setButtonState("error", failureMessage(failures));
+    } else if (manual) {
+      setButtonState("success");
+    } else if (loading) {
+      setButtonState("idle");
+    }
+
+    if (pendingManual) {
+      pendingManual = false;
+      refresh(true, true);
     }
   }
 
@@ -185,7 +249,7 @@
       return;
     }
     event.preventDefault();
-    refresh(true);
+    refresh(true, true);
   });
 
   window.setInterval(() => {
@@ -193,7 +257,7 @@
       return;
     }
     if (Date.now() - lastFetch >= INTERVAL_MS) {
-      refresh(false);
+      refresh(false, false);
     }
   }, CHECK_MS);
 
@@ -210,7 +274,7 @@
     }
     const away = hiddenAt === null ? 0 : Date.now() - hiddenAt;
     hiddenAt = null;
-    refresh(false, away >= LIVE_AFTER_AWAY_MS);
+    refresh(away >= LIVE_AFTER_AWAY_MS, false);
   });
 
   // The window can lose focus to another application while this tab stays
@@ -228,7 +292,9 @@
     const away = Date.now() - blurredAt;
     blurredAt = null;
     if (!document.hidden) {
-      refresh(false, away >= LIVE_AFTER_AWAY_MS);
+      refresh(away >= LIVE_AFTER_AWAY_MS, false);
     }
   });
+
+  refresh(false, false);
 })();

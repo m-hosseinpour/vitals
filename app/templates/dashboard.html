@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_skeletons.html" as sk %}
 
 {% block title %}ویتالز — داشبورد{% endblock %}
 {% block body_class %}app-page{% endblock %}
@@ -19,14 +20,14 @@
     <div class="topbar-meta">
       <p class="meta-updated">
         آخرین دریافت اعتبار:
-        <span data-updated-label>{% if updated_at %}{{ updated_at|ago }} ({{ updated_at|clock }}){% else %}—{% endif %}</span>
+        <span data-updated-label>—</span>
         <span class="meta-note">· هر ۳۰ ثانیه خودکار</span>
       </p>
     </div>
     <div class="topbar-actions">
-      <a class="btn btn-ghost refresh-btn" href="/?live=1" data-refresh>
+      <button type="button" class="btn btn-ghost refresh-btn" data-refresh>
         <span class="refresh-label" aria-live="polite">به‌روزرسانی</span>
-      </a>
+      </button>
       <form method="post" action="/logout">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <button class="btn btn-ghost" type="submit">خروج</button>
@@ -35,8 +36,28 @@
   </div>
 </header>
 
-<main class="shell" id="dashboard" data-refresh-url="/partials/body">
-  {% include "_body.html" %}
+<main class="shell" id="dashboard" data-panel-url="/partials/panel">
+  <div class="go-accounts">
+    <div class="panel" id="panel-go" data-panel="go">
+      <div class="panel-body" data-panel-body aria-busy="true">{{ sk.card(3) }}</div>
+    </div>
+    <div class="panel" id="panel-chatgpt" data-panel="chatgpt">
+      <div class="panel-body" data-panel-body aria-busy="true">{{ sk.card(2) }}</div>
+    </div>
+  </div>
+  <div class="accounts">
+    <div class="panel" id="panel-avalai" data-panel="avalai">
+      <div class="panel-body" data-panel-body aria-busy="true">{{ sk.card(3) }}</div>
+    </div>
+    <div class="panel" id="panel-credit" data-panel="credit">
+      <div class="panel-body" data-panel-body aria-busy="true">{{ sk.card(2) }}</div>
+    </div>
+  </div>
+  <section class="system" aria-label="وضعیت ماشین">
+    <div class="panel" id="panel-system" data-panel="system">
+      <div class="panel-body" data-panel-body aria-busy="true">{{ sk.card(2) }}{{ sk.card(2) }}{{ sk.card(2) }}</div>
+    </div>
+  </section>
 </main>
 {% endblock %}
 

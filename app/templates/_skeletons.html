@@ -1,0 +1,18 @@
+{# The first paint carries placeholders instead of provider reads, so opening the
+   dashboard never waits on the slowest provider. Every panel fills itself from
+   the browser once the page is up. #}
+{% macro card(rows=2) %}
+<article class="account panel-skeleton" aria-hidden="true">
+  <div class="account-head">
+    <div class="account-title">
+      <span class="account-icon skeleton-block"></span>
+      <span class="skeleton-block skeleton-title"></span>
+    </div>
+    <span class="skeleton-block skeleton-chip"></span>
+  </div>
+  <div class="skeleton-lines">
+    {% for _ in range(rows) %}<span class="skeleton-block skeleton-line"></span>{% endfor %}
+  </div>
+  <p class="skeleton-error" hidden>این بخش دریافت نشد؛ دور بعد دوباره تلاش می‌شود.</p>
+</article>
+{% endmacro %}

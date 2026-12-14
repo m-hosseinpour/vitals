@@ -1,0 +1,6 @@
+{% import "_macros.html" as ui %}
+{% call ui.panel_body() %}
+  {{ ui.disk_card(disk) }}
+  {{ ui.news_card(news) }}
+  {{ ui.pulse_card(pulse) }}
+{% endcall %}

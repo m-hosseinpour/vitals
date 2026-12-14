@@ -1,0 +1,4 @@
+{% import "_macros.html" as ui %}
+{% call ui.panel_body(live_failed=live_failed) %}
+  {% for account in go_accounts %}{{ ui.go_account_card(account) }}{% endfor %}
+{% endcall %}

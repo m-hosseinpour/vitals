@@ -149,77 +149,80 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return await request.app.state.hormouz.summary(live=live)
 
     @app.get("/", response_class=HTMLResponse)
-    async def dashboard(request: Request, live: bool = False) -> HTMLResponse:
+    async def dashboard(request: Request) -> HTMLResponse:
         if not auth.is_authenticated(request, settings):
             return RedirectResponse("/login", status_code=303)
-        accounts, go_accounts, chatgpt, credit = await asyncio.gather(
-            request.app.state.credit.summary(live=live),
-            request.app.state.go_usage.summary(live=live),
-            request.app.state.chatgpt.summary(live=live),
-            credit_card(request, live=live),
-        )
-        return _render(
-            request,
-            "dashboard.html",
-            {
-                "accounts": accounts,
-                "go_accounts": go_accounts,
-                "chatgpt": chatgpt,
-                "credit": credit,
-                "credit_provider": settings.credit_provider,
-                "disk": await asyncio.to_thread(
-                    read_disk, settings.disk_path, settings.disk_threshold_gib
-                ),
-                "pulse": await asyncio.to_thread(read_pulse, settings.pulse_path),
-                "news": await asyncio.to_thread(
-                    read_unit, settings.news_unit, settings.news_stale_minutes
-                ),
-                "csrf": auth.csrf_token(request),
-                "packages_url": settings.packages_url,
-                "updated_at": _latest((*accounts, credit)),
-                "live": live,
-                "live_failed": _live_failed(
-                    live, *accounts, *go_accounts, chatgpt, credit
-                ),
-            },
-        )
+        # The page carries placeholders only: every panel reads its own provider
+        # from the browser, so opening the dashboard never waits for the slowest
+        # one and a slow provider cannot hold the other cards back.
+        return _render(request, "dashboard.html", {"csrf": auth.csrf_token(request)})
 
-    @app.get("/partials/body", response_class=HTMLResponse)
-    async def dashboard_body(request: Request, live: bool = False) -> HTMLResponse:
+    async def panel_go(request: Request, live: bool) -> tuple[str, dict]:
+        go_accounts = await request.app.state.go_usage.summary(live=live)
+        return "panels/go.html", {
+            "go_accounts": go_accounts,
+            "live_failed": _live_failed(live, *go_accounts),
+        }
+
+    async def panel_chatgpt(request: Request, live: bool) -> tuple[str, dict]:
+        chatgpt = await request.app.state.chatgpt.summary(live=live)
+        return "panels/chatgpt.html", {
+            "chatgpt": chatgpt,
+            "live_failed": _live_failed(live, chatgpt),
+        }
+
+    async def panel_avalai(request: Request, live: bool) -> tuple[str, dict]:
+        accounts = await request.app.state.credit.summary(live=live)
+        return "panels/avalai.html", {
+            "accounts": accounts,
+            "packages_url": settings.packages_url,
+            "updated_at": _latest(accounts),
+            "live_failed": _live_failed(live, *accounts),
+        }
+
+    async def panel_credit(request: Request, live: bool) -> tuple[str, dict]:
+        credit = await credit_card(request, live=live)
+        return "panels/credit.html", {
+            "credit": credit,
+            "credit_provider": settings.credit_provider,
+            "updated_at": _latest((credit,)),
+            "live_failed": _live_failed(live, credit),
+        }
+
+    async def panel_system(request: Request, live: bool) -> tuple[str, dict]:
+        # Local reads: no provider, no cache, and nothing to wait for.
+        disk, news, pulse = await asyncio.gather(
+            asyncio.to_thread(
+                read_disk, settings.disk_path, settings.disk_threshold_gib
+            ),
+            asyncio.to_thread(
+                read_unit, settings.news_unit, settings.news_stale_minutes
+            ),
+            asyncio.to_thread(read_pulse, settings.pulse_path),
+        )
+        return "panels/system.html", {"disk": disk, "news": news, "pulse": pulse}
+
+    panels = {
+        "go": panel_go,
+        "chatgpt": panel_chatgpt,
+        "avalai": panel_avalai,
+        "credit": panel_credit,
+        "system": panel_system,
+    }
+
+    @app.get("/partials/panel/{name}", response_class=HTMLResponse)
+    async def panel_partial(
+        request: Request, name: str, live: bool = False
+    ) -> HTMLResponse:
         if not auth.is_authenticated(request, settings):
             # A redirect here would be followed by fetch() and swap the login page
             # into the dashboard. A 401 lets the client navigate instead.
             return JSONResponse({"error": "unauthenticated"}, status_code=401)
-        accounts, go_accounts, chatgpt, credit = await asyncio.gather(
-            request.app.state.credit.summary(live=live),
-            request.app.state.go_usage.summary(live=live),
-            request.app.state.chatgpt.summary(live=live),
-            credit_card(request, live=live),
-        )
-        return _render(
-            request,
-            "_body.html",
-            {
-                "accounts": accounts,
-                "go_accounts": go_accounts,
-                "chatgpt": chatgpt,
-                "credit": credit,
-                "credit_provider": settings.credit_provider,
-                "disk": await asyncio.to_thread(
-                    read_disk, settings.disk_path, settings.disk_threshold_gib
-                ),
-                "pulse": await asyncio.to_thread(read_pulse, settings.pulse_path),
-                "news": await asyncio.to_thread(
-                    read_unit, settings.news_unit, settings.news_stale_minutes
-                ),
-                "packages_url": settings.packages_url,
-                "updated_at": _latest((*accounts, credit)),
-                "live": live,
-                "live_failed": _live_failed(
-                    live, *accounts, *go_accounts, chatgpt, credit
-                ),
-            },
-        )
+        handler = panels.get(name)
+        if handler is None:
+            return JSONResponse({"error": "unknown panel"}, status_code=404)
+        template, context = await handler(request, live)
+        return _render(request, template, context)
 
     @app.get("/login", response_class=HTMLResponse)
     async def login_page(request: Request) -> HTMLResponse:
