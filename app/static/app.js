@@ -201,4 +201,22 @@
       refresh(false);
     }
   });
+
+  // The window can lose focus to another application while this tab stays
+  // visible, and visibilitychange never fires for that. Require the blur so a
+  // stray focus event — a new tab is focused on load, for instance — does not
+  // fetch a page that was just loaded; a real return is always the pair.
+  let windowBlurred = false;
+  window.addEventListener("blur", () => {
+    windowBlurred = true;
+  });
+  window.addEventListener("focus", () => {
+    if (!windowBlurred) {
+      return;
+    }
+    windowBlurred = false;
+    if (!document.hidden) {
+      refresh(false);
+    }
+  });
 })();
