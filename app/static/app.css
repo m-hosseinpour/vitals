@@ -848,7 +848,6 @@ code {
 
 .refresh-btn.is-loading {
   color: var(--muted);
-  pointer-events: none;
 }
 
 .refresh-btn.is-success {

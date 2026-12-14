@@ -8,6 +8,12 @@
 
   const INTERVAL_MS = 30000;
   const CHECK_MS = 5000;
+  // A warm-cache poll answers in milliseconds; dimming the whole page for that
+  // long every thirty seconds would be worse than showing nothing.
+  const LOADING_DELAY_MS = 250;
+  // Give up on a request that never settles, or it would keep `busy` set and
+  // swallow every later refresh without a trace.
+  const REQUEST_TIMEOUT_MS = 30000;
   const refreshPath = dashboard.dataset.refreshUrl;
   const refreshButton = document.querySelector("[data-refresh]");
   const refreshLabel = refreshButton?.querySelector(".refresh-label");
@@ -76,11 +82,32 @@
     // Stamped at the start, not the end: otherwise every poll would push the
     // next one out by its own duration and the cadence would drift past 30s.
     lastFetch = Date.now();
-    if (manual) {
+
+    // The dim is the only sign that a refresh is running, so the automatic one
+    // shows it too: the press is not the only path that changes the numbers.
+    let loading = false;
+    const showLoading = () => {
+      if (loading) {
+        return;
+      }
+      loading = true;
       setButtonState("loading");
       dashboard.classList.add("is-refreshing");
       dashboard.setAttribute("aria-busy", "true");
+    };
+    let loadingTimer;
+    if (manual) {
+      showLoading();
+    } else {
+      loadingTimer = window.setTimeout(showLoading, LOADING_DELAY_MS);
     }
+
+    const controller = new AbortController();
+    const timeoutTimer = window.setTimeout(
+      () => controller.abort(),
+      REQUEST_TIMEOUT_MS
+    );
+    let failed = false;
     try {
       const target = new URL(refreshPath, window.location.href);
       // The auto poll can live with the server's cache. Pressing the button asks
@@ -92,6 +119,7 @@
         headers: { Accept: "text/html" },
         credentials: "same-origin",
         cache: "no-store",
+        signal: controller.signal,
       });
       if (response.status === 401) {
         pendingManual = false;
@@ -124,12 +152,21 @@
         }
       }
     } catch (error) {
+      failed = true;
       setButtonState("error", "به‌روزرسانی ممکن نشد؛ اعداد قبلی نمایش داده می‌شوند.");
     } finally {
+      window.clearTimeout(loadingTimer);
+      window.clearTimeout(timeoutTimer);
       busy = false;
-      if (manual) {
+      if (loading) {
         dashboard.classList.remove("is-refreshing");
         dashboard.removeAttribute("aria-busy");
+        // The auto poll has no "updated" flash, but a failure keeps its colour
+        // for a few seconds instead of vanishing the moment the summary ends.
+        // A manual run keeps the success or error state it just set.
+        if (!manual && !failed) {
+          setButtonState("idle");
+        }
       }
       if (pendingManual) {
         pendingManual = false;
