@@ -296,7 +296,7 @@ systemctl --user restart vitals.service
 - **اعتبار تارس:** `TARS_SESSION_COOKIE` مقدار کامل هدر `Cookie` نشست پنل تارس است. این نشست ۱۰ روز پس از ورود منقضی می‌شود؛ بعد از آن دوباره از مرورگر بردارید. `TARS_WALLET_ENDPOINT` و `TARS_WALLET_URL` مسیر خواندن و لینک شارژ را تعیین می‌کنند.
 - **اعتبار هرمز:** `HORMOUZ_API_KEY` یک کلید فقط‌خواندنی با دسترسی `account:read` است؛ کلید معمولی مدل پاسخ ۴۰۱ یا ۴۰۳ می‌گیرد. `HORMOUZ_MCP_ENDPOINT` و `HORMOUZ_BILLING_URL` آدرس سرور MCP و لینک شارژ را تعیین می‌کنند.
 - **OpenCode Go:** هم `OPENCODE_GO_PERSONAL_API_KEY` و هم `OPENCODE_GO_PERSONAL_WORKSPACE_ID` لازم است؛ یکی بدون دیگری کارت را «تنظیم نشده» می‌کند. برچسب با `OPENCODE_GO_PERSONAL_LABEL` عوض می‌شود.
-- **endpoint و کش OpenCode Go:** `OPENCODE_GO_ENDPOINT` آدرس مصرف است و `OPENCODE_GO_CACHE_TTL` مدت کش آن را جدا از AvalAI تعیین می‌کند (پیش‌فرض ۳۰۰ ثانیه، بین ۳۰ تا ۳۶۰۰).
+- **endpoint و کش OpenCode Go:** `OPENCODE_GO_ENDPOINT` آدرس مصرف است و `OPENCODE_GO_CACHE_TTL` مدت کش آن را جدا از AvalAI تعیین می‌کند (پیش‌فرض ۳۰۰ ثانیه، بین ۳۰ تا ۳۶۰۰). `OPENCODE_GO_PROXY` (اختیاری، خالی یعنی مستقیم) یک پروکسی HTTP فقط برای همین درخواست است، برای وقتی مسیر مستقیم به `opencode.ai` کند است؛ پروکسی محیط پروسه همچنان خوانده نمی‌شود.
 - **سهمیهٔ ChatGPT Plus:** `CHATGPT_SESSION_COOKIE` مقدار کامل هدر `Cookie` نشست `chatgpt.com` است. این نشست در نهایت منقضی می‌شود؛ بعد از آن دوباره از مرورگر بردارید. `CHATGPT_LABEL` برچسب کارت را عوض می‌کند.
 - **endpointهای ChatGPT:** `CHATGPT_SESSION_ENDPOINT` و `CHATGPT_USAGE_ENDPOINT` آدرس تبادل نشست و خواندن مصرف‌اند و `CHATGPT_USAGE_URL` لینک «مصرف» را تعیین می‌کند.
 - **نام کارت‌های AvalAI، تارس و هرمز:** `AVALAI_PERSONAL_LABEL`، `TARS_LABEL` و `HORMOUZ_LABEL`.
