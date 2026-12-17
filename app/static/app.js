@@ -35,6 +35,7 @@
     ? dashboard.dataset.creditProviderDefault
     : creditOptions[0] || "";
   let creditProvider = defaultCreditProvider;
+  let creditTargetProvider = defaultCreditProvider;
 
   const LABELS = {
     idle: "به‌روزرسانی",
@@ -53,7 +54,6 @@
 
   let busy = false;
   let pendingManual = false;
-  let pendingCreditRefresh = false;
   let lastFetch = Date.now();
   let latestCredit = null;
   let resetTimer;
@@ -63,6 +63,7 @@
       return false;
     }
     creditProvider = value;
+    creditTargetProvider = value;
     const select = dashboard.querySelector("[data-credit-provider]");
     if (select && select.value !== value) {
       select.value = value;
@@ -176,10 +177,10 @@
     body.append(notice);
   }
 
-  async function loadPanel(panel, live) {
+  async function loadPanel(panel, live, force = false) {
     const name = panel.dataset.panel;
     const isCredit = panel === creditPanel;
-    const requestedProvider = isCredit ? creditProvider : null;
+    const requestedProvider = isCredit ? creditTargetProvider : null;
     let dimmed = false;
     const dimTimer = window.setTimeout(() => {
       dimmed = true;
@@ -220,8 +221,23 @@
       if (!next) {
         throw new Error("missing panel body");
       }
-      if (isCredit && requestedProvider !== creditProvider) {
-        return { name, ok: true, liveFailed: false, superseded: true };
+      if (isCredit && requestedProvider !== creditTargetProvider) {
+        return {
+          name,
+          ok: true,
+          liveFailed: false,
+          superseded: true,
+          applied: false,
+        };
+      }
+      // Do not close the provider dropdown if an automatic poll lands while it
+      // is open; a user's provider switch passes force and swaps immediately.
+      if (
+        isCredit &&
+        !force &&
+        document.activeElement?.closest?.("[data-credit-provider]")
+      ) {
+        return { name, ok: true, liveFailed: false, deferred: true, applied: false };
       }
       const focusedSelect = isCredit
         ? document.activeElement?.closest?.("[data-credit-provider]")
@@ -243,13 +259,20 @@
         name,
         ok: true,
         liveFailed: imported.dataset.liveFailed === "1",
+        applied: true,
       };
     } catch (error) {
-      if (isCredit && requestedProvider !== creditProvider) {
-        return { name, ok: true, liveFailed: false, superseded: true };
+      if (isCredit && requestedProvider !== creditTargetProvider) {
+        return {
+          name,
+          ok: true,
+          liveFailed: false,
+          superseded: true,
+          applied: false,
+        };
       }
       markFailure(panel);
-      return { name, ok: false, liveFailed: false };
+      return { name, ok: false, liveFailed: false, applied: false };
     } finally {
       window.clearTimeout(dimTimer);
       window.clearTimeout(timeoutTimer);
@@ -325,11 +348,24 @@
 
     if (pendingManual) {
       pendingManual = false;
-      pendingCreditRefresh = false;
       refresh(true, true);
-    } else if (pendingCreditRefresh) {
-      pendingCreditRefresh = false;
-      refresh(false, false);
+    }
+  }
+
+  async function switchCreditProvider(next, previous) {
+    const result = await loadPanel(creditPanel, false, true);
+    if (creditTargetProvider !== next) {
+      return;
+    }
+    if (result.applied) {
+      creditProvider = next;
+      saveCreditProvider(next);
+      return;
+    }
+    creditTargetProvider = previous;
+    const select = dashboard.querySelector("[data-credit-provider]");
+    if (select) {
+      select.value = previous;
     }
   }
 
@@ -351,17 +387,18 @@
     if (!select) {
       return;
     }
-    if (!setCreditProvider(select.value)) {
-      select.value = creditProvider;
+    const next = select.value;
+    const previous = creditProvider;
+    if (!creditOptions.includes(next) || next === previous) {
+      select.value = previous;
       return;
     }
-    saveCreditProvider(creditProvider);
+    // Keep the visible card under its own provider label until the new partial
+    // succeeds, rather than showing the old balance under the new selection.
+    select.value = previous;
+    creditTargetProvider = next;
     resetHeaderTimestamp();
-    if (busy) {
-      pendingCreditRefresh = true;
-      return;
-    }
-    refresh(false, false);
+    void switchCreditProvider(next, previous);
   });
 
   window.setInterval(() => {

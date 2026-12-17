@@ -28,16 +28,12 @@ from .config import FarsiRouterConfig, Settings
 
 logger = logging.getLogger("vitals.farsirouter")
 
-# Only explicitly USD-labelled fields are read; the response also carries a
-# Toman equivalent, and a generic "balance" could otherwise be shown as dollars.
-_AVAILABLE_KEYS = (
+# Only explicitly USD-labelled available-balance fields are read; the response
+# also carries a Toman equivalent, and a generic balance could be another figure.
+_AVAILABLE_USD_KEYS = (
     "available_usd",
-    "balance_usd",
     "available_balance_usd",
-    "wallet_balance_usd",
-    "remaining_usd",
-    "credit_usd",
-    "usd",
+    "available_wallet_usd",
 )
 
 
@@ -100,19 +96,24 @@ def _num(value: Any) -> float | None:
 
 
 def _find_amount(payload: dict[str, Any]) -> float | None:
-    containers = [payload]
-    for name in ("wallet", "balance", "available", "data", "result", "summary"):
-        nested = payload.get(name)
-        if isinstance(nested, dict):
-            containers.append(nested)
-    for container in containers:
-        for key in _AVAILABLE_KEYS:
-            if key not in container:
-                continue
-            amount = _num(container.get(key))
+    def search(node: dict[str, Any], in_available: bool) -> float | None:
+        for key in _AVAILABLE_USD_KEYS:
+            amount = _num(node.get(key))
             if amount is not None:
                 return amount
-    return None
+        if in_available:
+            amount = _num(node.get("usd"))
+            if amount is not None:
+                return amount
+        for key in ("wallet", "balance", "available", "data", "result", "summary"):
+            child = node.get(key)
+            if isinstance(child, dict):
+                amount = search(child, in_available or key == "available")
+                if amount is not None:
+                    return amount
+        return None
+
+    return search(payload, False)
 
 
 def _payload_from_text(text: str) -> dict[str, Any] | None:
@@ -140,20 +141,22 @@ def _payload_from_text(text: str) -> dict[str, Any] | None:
 
 
 def _amount_from_text(text: str) -> float | None:
-    """Read a clearly labelled USD amount from a plain-text balance answer."""
+    """Read one clearly labelled USD amount from a plain-text balance answer."""
     for line in text.splitlines():
         if not re.search(
             r"(available|balance|remaining|موجودی|قابل استفاده)", line, re.IGNORECASE
         ):
             continue
-        match = re.search(r"\$\s*([0-9][0-9,]*(?:\.[0-9]+)?)", line)
-        if match is None:
-            match = re.search(
+        if re.search(r"(=|نرخ|rate|exchange)", line, re.IGNORECASE):
+            continue
+        matches = re.findall(r"\$\s*([0-9][0-9,]*(?:\.[0-9]+)?)", line)
+        if not matches:
+            matches = re.findall(
                 r"([0-9][0-9,]*(?:\.[0-9]+)?)\s*(?:USD|دلار)", line, re.IGNORECASE
             )
-        if match is None:
+        if len(matches) != 1:
             continue
-        amount = _num(match.group(1).replace(",", ""))
+        amount = _num(matches[0].replace(",", ""))
         if amount is not None:
             return amount
     return None
@@ -448,8 +451,10 @@ class FarsiRouterService:
             if not isinstance(text, str):
                 continue
             payload = _payload_from_text(text)
-            if payload is not None and _find_amount(payload) is not None:
-                return payload
+            if payload is not None:
+                if _find_amount(payload) is not None:
+                    return payload
+                continue
             amount = _amount_from_text(text)
             if amount is not None:
                 return {"available_usd": amount}
