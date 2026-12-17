@@ -28,6 +28,8 @@ from .config import FarsiRouterConfig, Settings
 
 logger = logging.getLogger("vitals.farsirouter")
 
+# Only explicitly USD-labelled fields are read; the response also carries a
+# Toman equivalent, and a generic "balance" could otherwise be shown as dollars.
 _AVAILABLE_KEYS = (
     "available_usd",
     "balance_usd",
@@ -35,12 +37,6 @@ _AVAILABLE_KEYS = (
     "wallet_balance_usd",
     "remaining_usd",
     "credit_usd",
-    "available_balance",
-    "wallet_balance",
-    "available",
-    "balance",
-    "remaining",
-    "credit",
     "usd",
 )
 
@@ -105,7 +101,7 @@ def _num(value: Any) -> float | None:
 
 def _find_amount(payload: dict[str, Any]) -> float | None:
     containers = [payload]
-    for name in ("wallet", "balance", "data", "result"):
+    for name in ("wallet", "balance", "available", "data", "result", "summary"):
         nested = payload.get(name)
         if isinstance(nested, dict):
             containers.append(nested)
@@ -403,7 +399,7 @@ class FarsiRouterService:
             )
         except httpx.TimeoutException as exc:
             raise FetchError("فارسی روتر در زمان مقرر پاسخ نداد.") from exc
-        except httpx.HTTPError as exc:
+        except (httpx.HTTPError, UnicodeError) as exc:
             logger.warning("FarsiRouter request failed: %s", type(exc).__name__)
             raise FetchError("دسترسی به فارسی روتر برقرار نشد.") from exc
 

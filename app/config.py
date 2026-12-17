@@ -110,6 +110,17 @@ def _proxy_url(name: str, value: str) -> str:
     return value
 
 
+def _header_value(name: str, value: str) -> str:
+    """Validate a printable-ASCII HTTP header value."""
+    if any(ord(char) < 0x20 or ord(char) > 0x7E for char in value):
+        raise ConfigError(f"{name} must contain only printable ASCII characters")
+    return value
+
+
+def _api_key(name: str) -> str:
+    return _header_value(name, _text(name))
+
+
 def _cookie_header(name: str) -> str:
     """Read a whole Cookie request header, tolerating a copied "Cookie:" prefix.
 
@@ -120,9 +131,7 @@ def _cookie_header(name: str) -> str:
     value = _text(name)
     if value.lower().startswith("cookie:"):
         value = value[len("cookie:") :].strip()
-    if any(ord(char) < 0x20 or ord(char) > 0x7E for char in value):
-        raise ConfigError(f"{name} must contain only printable ASCII characters")
-    return value
+    return _header_value(name, value)
 
 
 @dataclass(frozen=True)
@@ -285,6 +294,7 @@ def load_settings() -> Settings:
         "FARSIROUTER_WALLET_URL",
         _text("FARSIROUTER_WALLET_URL", DEFAULT_FARSIROUTER_WALLET_URL),
     )
+    farsirouter_key = _api_key("FARSIROUTER_API_KEY")
 
     # ChatGPT has no API key; the card exchanges this web session cookie for a
     # fresh access token. The endpoints are internal and may move, so both stay
@@ -382,7 +392,7 @@ def load_settings() -> Settings:
             wallet_url=tars_wallet_url,
         ),
         farsirouter=FarsiRouterConfig(
-            key=_text("FARSIROUTER_API_KEY"),
+            key=farsirouter_key,
             label=_text("FARSIROUTER_LABEL", "فارسی روتر"),
             endpoint=farsirouter_endpoint,
             wallet_url=farsirouter_wallet_url,
