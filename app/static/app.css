@@ -259,6 +259,15 @@ code {
   outline-offset: 2px;
 }
 
+/* While a provider switch is loading, keep the selector visible under its new
+   label but hide the previous card's numbers and provider-specific chrome. */
+.panel.is-switching > .panel-body > .account:not(.panel-skeleton) > :not(.account-head),
+.panel.is-switching > .panel-body > .account .account-tools,
+.panel.is-switching > .panel-body > .account .account-icon,
+.panel.is-switching > .panel-body > .panel-stale {
+  display: none;
+}
+
 /* The disk and news cards are single figures; the pulse list carries four rows
    and the widths they need, so it gets the larger share. */
 .system {

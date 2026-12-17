@@ -36,6 +36,9 @@
     : creditOptions[0] || "";
   let creditProvider = defaultCreditProvider;
   let creditTargetProvider = defaultCreditProvider;
+  let creditRequestSeq = 0;
+  let creditSwitchSeq = 0;
+  let creditSwitching = false;
 
   const LABELS = {
     idle: "به‌روزرسانی",
@@ -180,6 +183,16 @@
   async function loadPanel(panel, live, force = false) {
     const name = panel.dataset.panel;
     const isCredit = panel === creditPanel;
+    if (isCredit && !force && creditSwitching) {
+      return {
+        name,
+        ok: true,
+        liveFailed: false,
+        deferred: true,
+        applied: false,
+      };
+    }
+    const requestSeq = isCredit ? ++creditRequestSeq : 0;
     const requestedProvider = isCredit ? creditTargetProvider : null;
     let dimmed = false;
     const dimTimer = window.setTimeout(() => {
@@ -221,7 +234,11 @@
       if (!next) {
         throw new Error("missing panel body");
       }
-      if (isCredit && requestedProvider !== creditTargetProvider) {
+      if (
+        isCredit &&
+        (requestSeq !== creditRequestSeq ||
+          requestedProvider !== creditTargetProvider)
+      ) {
         return {
           name,
           ok: true,
@@ -262,7 +279,11 @@
         applied: true,
       };
     } catch (error) {
-      if (isCredit && requestedProvider !== creditTargetProvider) {
+      if (
+        isCredit &&
+        (requestSeq !== creditRequestSeq ||
+          requestedProvider !== creditTargetProvider)
+      ) {
         return {
           name,
           ok: true,
@@ -353,7 +374,17 @@
   }
 
   async function switchCreditProvider(next, previous) {
+    const switchId = ++creditSwitchSeq;
+    creditSwitching = true;
+    creditPanel.classList.add("is-switching");
+    creditPanel.setAttribute("aria-busy", "true");
     const result = await loadPanel(creditPanel, false, true);
+    if (switchId !== creditSwitchSeq) {
+      return;
+    }
+    creditSwitching = false;
+    creditPanel.classList.remove("is-switching");
+    creditPanel.removeAttribute("aria-busy");
     if (creditTargetProvider !== next) {
       return;
     }
@@ -389,13 +420,16 @@
     }
     const next = select.value;
     const previous = creditProvider;
-    if (!creditOptions.includes(next) || next === previous) {
-      select.value = previous;
+    if (!creditOptions.includes(next)) {
+      select.value = creditTargetProvider;
       return;
     }
-    // Keep the visible card under its own provider label until the new partial
-    // succeeds, rather than showing the old balance under the new selection.
-    select.value = previous;
+    if (next === creditProvider && !creditSwitching) {
+      return;
+    }
+    if (creditSwitching && next === creditTargetProvider) {
+      return;
+    }
     creditTargetProvider = next;
     resetHeaderTimestamp();
     void switchCreditProvider(next, previous);

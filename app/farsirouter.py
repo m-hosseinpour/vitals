@@ -140,23 +140,35 @@ def _payload_from_text(text: str) -> dict[str, Any] | None:
     return None
 
 
+_NUMBER_RE = re.compile(r"[0-9][0-9,]*(?:\.[0-9]+)?")
+
+
 def _amount_from_text(text: str) -> float | None:
-    """Read one clearly labelled USD amount from a plain-text balance answer."""
+    """Read one unambiguous labelled USD amount from a plain-text answer."""
     for line in text.splitlines():
         if not re.search(
             r"(available|balance|remaining|موجودی|قابل استفاده)", line, re.IGNORECASE
         ):
             continue
-        if re.search(r"(=|نرخ|rate|exchange)", line, re.IGNORECASE):
+        if re.search(
+            r"(toman|تومان|rial|ریال|rate|نرخ|exchange|=|\bis\b)", line, re.IGNORECASE
+        ):
             continue
-        matches = re.findall(r"\$\s*([0-9][0-9,]*(?:\.[0-9]+)?)", line)
-        if not matches:
-            matches = re.findall(
-                r"([0-9][0-9,]*(?:\.[0-9]+)?)\s*(?:USD|دلار)", line, re.IGNORECASE
-            )
-        if len(matches) != 1:
+        numbers = _NUMBER_RE.findall(line)
+        if len(numbers) != 1:
             continue
-        amount = _num(matches[0].replace(",", ""))
+        number = numbers[0]
+        prefix = re.search(
+            rf"\$\s*{re.escape(number)}(?![0-9])", line, re.IGNORECASE
+        )
+        suffix = re.search(
+            rf"(?<![0-9]){re.escape(number)}\s*(?:USD|دلار)",
+            line,
+            re.IGNORECASE,
+        )
+        if prefix is None and suffix is None:
+            continue
+        amount = _num(number.replace(",", ""))
         if amount is not None:
             return amount
     return None
@@ -438,8 +450,10 @@ class FarsiRouterService:
             raise FetchError("ابزار موجودی فارسی روتر خطا داد.")
 
         structured = result.get("structuredContent")
-        if isinstance(structured, dict) and _find_amount(structured) is not None:
-            return structured
+        if structured is not None:
+            if isinstance(structured, dict) and _find_amount(structured) is not None:
+                return structured
+            raise FetchError("پاسخ فارسی روتر فیلد موجودی را نداشت.")
 
         content = result.get("content")
         if not isinstance(content, list):
