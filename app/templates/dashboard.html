@@ -19,7 +19,7 @@
   <div class="topbar-side">
     <div class="topbar-meta">
       <p class="meta-updated">
-        آخرین دریافت اعتبار:
+        آخرین دریافت:
         <span data-updated-label>—</span>
         <span class="meta-note">· هر ۳۰ ثانیه خودکار</span>
       </p>
@@ -37,6 +37,11 @@
 </header>
 
 <main class="shell" id="dashboard" data-panel-url="/partials/panel" data-credit-provider-default="{{ credit_provider }}" data-credit-providers="{{ credit_provider_values }}">
+  <section class="today" aria-label="تاریخ امروز">
+    <div class="panel" id="panel-date" data-panel="system" data-panel-part="date" aria-busy="true">
+      <div class="panel-body" data-panel-body>{{ sk.today() }}</div>
+    </div>
+  </section>
   <div class="go-accounts">
     <div class="panel" id="panel-go" data-panel="go" aria-busy="true">
       <div class="panel-body" data-panel-body>{{ sk.card(3) }}</div>
@@ -54,7 +59,7 @@
     </div>
   </div>
   <section class="system" aria-label="وضعیت ماشین">
-    <div class="panel" id="panel-system" data-panel="system" aria-busy="true">
+    <div class="panel" id="panel-system" data-panel="system" data-panel-part="system" aria-busy="true">
       <div class="panel-body" data-panel-body>{{ sk.card(2) }}{{ sk.card(2) }}{{ sk.card(2) }}</div>
     </div>
   </section>

@@ -1,5 +1,8 @@
 {% import "_macros.html" as ui %}
-{% call ui.panel_body() %}
+{% call ui.panel_body(part="date") %}
+  {{ ui.today_card(today) }}
+{% endcall %}
+{% call ui.panel_body(part="system") %}
   {{ ui.disk_card(disk) }}
   {{ ui.news_card(news) }}
   {{ ui.pulse_card(pulse) }}

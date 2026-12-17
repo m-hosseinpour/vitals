@@ -16,3 +16,24 @@
   <p class="skeleton-error" role="status" hidden>این بخش دریافت نشد؛ دور بعد دوباره تلاش می‌شود.</p>
 </article>
 {% endmacro %}
+
+{% macro today() %}
+<article class="account today-card today-skeleton panel-skeleton" aria-hidden="true">
+  <div class="today-lead">
+    <span class="account-icon skeleton-block"></span>
+    <div class="today-lead-text">
+      <span class="skeleton-block skeleton-kicker"></span>
+      <span class="skeleton-block skeleton-weekday"></span>
+    </div>
+  </div>
+  <div class="today-dates">
+    {% for _ in range(3) %}
+      <div class="today-date">
+        <span class="skeleton-block skeleton-label"></span>
+        <span class="skeleton-block skeleton-value"></span>
+      </div>
+    {% endfor %}
+  </div>
+  <p class="skeleton-error" role="status" hidden>این بخش دریافت نشد؛ دور بعد دوباره تلاش می‌شود.</p>
+</article>
+{% endmacro %}

@@ -35,6 +35,15 @@
   </svg>
 {% endmacro %}
 
+{% macro today_icon() %}
+  <svg class="account-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <rect x="3" y="5" width="18" height="16" rx="2.5"></rect>
+    <path d="M3 10h18"></path>
+    <path d="M8 3v4M16 3v4"></path>
+    <path d="M8 14.5h2M14 14.5h2M8 17.5h2"></path>
+  </svg>
+{% endmacro %}
+
 {% macro go_icon() %}
   <svg class="account-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <rect x="3" y="4.5" width="18" height="15" rx="2.5"></rect>
@@ -74,6 +83,32 @@
     <path d="M8.5 6.5a5 5 0 0 1 7 0"></path>
     <path d="M6 4a8.5 8.5 0 0 1 12 0"></path>
   </svg>
+{% endmacro %}
+
+{% macro today_card(today) %}
+<article class="account today-card" aria-label="تاریخ امروز">
+  <div class="today-lead">
+    <span class="account-icon">{{ today_icon() }}</span>
+    <div class="today-lead-text">
+      <span class="today-kicker">امروز</span>
+      <h2 class="today-weekday">{{ today.weekday }}</h2>
+    </div>
+  </div>
+  <dl class="today-dates">
+    <div class="today-date">
+      <dt>شمسی</dt>
+      <dd>{{ today.jalali.day }} {{ today.jalali.month }} {{ today.jalali.year }}</dd>
+    </div>
+    <div class="today-date">
+      <dt>میلادی</dt>
+      <dd>{{ today.gregorian.day }} {{ today.gregorian.month }} {{ today.gregorian.year }}</dd>
+    </div>
+    <div class="today-date">
+      <dt>قمری</dt>
+      <dd>{{ today.lunar.day }} {{ today.lunar.month }} {{ today.lunar.year }}</dd>
+    </div>
+  </dl>
+</article>
 {% endmacro %}
 
 {% macro pulse_card(pulse) %}
@@ -618,8 +653,8 @@
 
 {# One panel's cards. The wrapper carries the timestamps the page header tracks,
    so a panel that only knows its own last read does not have to know the others. #}
-{% macro panel_body(updated_at=None, live_failed=false) -%}
-<div class="panel-body" data-panel-body data-live-failed="{{ '1' if live_failed else '0' }}"{% if updated_at %} data-updated-at="{{ updated_at.isoformat() }}" data-updated-ago="{{ updated_at|ago }}" data-updated-clock="{{ updated_at|clock }}"{% endif %}>
+{% macro panel_body(updated_at=None, live_failed=false, part=None) -%}
+<div class="panel-body" data-panel-body{% if part %} data-panel-part="{{ part }}"{% endif %} data-live-failed="{{ '1' if live_failed else '0' }}"{% if updated_at %} data-updated-at="{{ updated_at.isoformat() }}" data-updated-ago="{{ updated_at|ago }}" data-updated-clock="{{ updated_at|clock }}"{% endif %}>
 {{ caller() }}
 </div>
 {%- endmacro %}

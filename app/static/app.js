@@ -19,8 +19,18 @@
   const LIVE_AFTER_AWAY_MS = 30000;
 
   const panelUrl = dashboard.dataset.panelUrl;
-  const panels = Array.from(dashboard.querySelectorAll("[data-panel]"));
-  const creditPanel = panels.find((panel) => panel.dataset.panel === "credit");
+  const panelGroups = [];
+  for (const element of dashboard.querySelectorAll("[data-panel]")) {
+    const name = element.dataset.panel;
+    let group = panelGroups.find((candidate) => candidate.name === name);
+    if (!group) {
+      group = { name, elements: [] };
+      panelGroups.push(group);
+    }
+    group.elements.push(element);
+  }
+  const creditGroup = panelGroups.find((group) => group.name === "credit");
+  const creditPanel = creditGroup?.elements[0];
   const refreshButton = document.querySelector("[data-refresh]");
   const refreshLabel = refreshButton?.querySelector(".refresh-label");
 
@@ -52,7 +62,7 @@
     chatgpt: "ChatGPT",
     avalai: "AvalAI",
     credit: "کارت اعتبار",
-    system: "وضعیت ماشین",
+    system: "تاریخ و وضعیت ماشین",
   };
 
   let busy = false;
@@ -180,9 +190,9 @@
     body.append(notice);
   }
 
-  async function loadPanel(panel, live, force = false) {
-    const name = panel.dataset.panel;
-    const isCredit = panel === creditPanel;
+  async function loadGroup(group, live, force = false) {
+    const { name, elements } = group;
+    const isCredit = group === creditGroup;
     if (isCredit && !force && creditSwitching) {
       return {
         name,
@@ -197,8 +207,10 @@
     let dimmed = false;
     const dimTimer = window.setTimeout(() => {
       dimmed = true;
-      panel.classList.add("is-working");
-      panel.setAttribute("aria-busy", "true");
+      for (const panel of elements) {
+        panel.classList.add("is-working");
+        panel.setAttribute("aria-busy", "true");
+      }
     }, LOADING_DELAY_MS);
     const controller = new AbortController();
     const timeoutTimer = window.setTimeout(
@@ -230,8 +242,17 @@
       }
       const html = await response.text();
       const parsed = new DOMParser().parseFromString(html, "text/html");
-      const next = parsed.querySelector("[data-panel-body]");
-      if (!next) {
+      // A group can hold more than one panel slot (the date strip and the
+      // system cards), each matched to its own body in the single response.
+      const bodies = Array.from(parsed.querySelectorAll("[data-panel-body]"));
+      const targets = elements.map((panel) => {
+        const part = panel.dataset.panelPart || "";
+        const body = bodies.find(
+          (candidate) => (candidate.dataset.panelPart || "") === part
+        );
+        return body ? { panel, body } : null;
+      });
+      if (targets.some((entry) => entry === null)) {
         throw new Error("missing panel body");
       }
       if (
@@ -259,23 +280,29 @@
       const focusedSelect = isCredit
         ? document.activeElement?.closest?.("[data-credit-provider]")
         : null;
-      const imported = document.importNode(next, true);
-      const currentBody = panel.querySelector("[data-panel-body]");
-      if (currentBody) {
-        currentBody.replaceWith(imported);
-      } else {
-        panel.replaceChildren(imported);
+      let liveFailed = false;
+      for (const { panel, body } of targets) {
+        const imported = document.importNode(body, true);
+        const currentBody = panel.querySelector("[data-panel-body]");
+        if (currentBody) {
+          currentBody.replaceWith(imported);
+        } else {
+          panel.replaceChildren(imported);
+        }
+        if (imported.dataset.liveFailed === "1") {
+          liveFailed = true;
+        }
+        updateHeaderTimestamp(imported);
       }
       if (focusedSelect) {
-        panel
+        dashboard
           .querySelector("[data-credit-provider]")
           ?.focus({ preventScroll: true });
       }
-      updateHeaderTimestamp(imported);
       return {
         name,
         ok: true,
-        liveFailed: imported.dataset.liveFailed === "1",
+        liveFailed,
         applied: true,
       };
     } catch (error) {
@@ -292,15 +319,21 @@
           applied: false,
         };
       }
-      markFailure(panel);
+      for (const panel of elements) {
+        markFailure(panel);
+      }
       return { name, ok: false, liveFailed: false, applied: false };
     } finally {
       window.clearTimeout(dimTimer);
       window.clearTimeout(timeoutTimer);
       if (dimmed) {
-        panel.classList.remove("is-working");
+        for (const panel of elements) {
+          panel.classList.remove("is-working");
+        }
       }
-      panel.removeAttribute("aria-busy");
+      for (const panel of elements) {
+        panel.removeAttribute("aria-busy");
+      }
     }
   }
 
@@ -344,7 +377,7 @@
     }
 
     const results = await Promise.all(
-      panels.map((panel) => loadPanel(panel, live))
+      panelGroups.map((group) => loadGroup(group, live))
     );
     window.clearTimeout(loadingTimer);
     busy = false;
@@ -378,7 +411,7 @@
     creditSwitching = true;
     creditPanel.classList.add("is-switching");
     creditPanel.setAttribute("aria-busy", "true");
-    const result = await loadPanel(creditPanel, false, true);
+    const result = await loadGroup(creditGroup, false, true);
     if (switchId !== creditSwitchSeq) {
       return;
     }

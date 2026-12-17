@@ -1025,6 +1025,114 @@ code {
   font-size: 0.76rem;
 }
 
+/* The date strip above the panels: one compact full-width row with the
+   weekday at the start and the three calendars in equal cells. */
+.today {
+  margin-bottom: 14px;
+}
+
+.today-card {
+  display: flex;
+  align-items: center;
+  gap: 10px 20px;
+  padding: 12px 16px;
+}
+
+.today-lead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+  padding-inline-end: 18px;
+  border-inline-end: 1px solid var(--line);
+}
+
+.today-lead-text {
+  display: grid;
+  line-height: 1.4;
+}
+
+.today-kicker {
+  font-size: 0.68rem;
+  font-weight: 550;
+  color: var(--muted);
+}
+
+.today-weekday {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.today-dates {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.today-date {
+  min-width: 0;
+  padding: 5px 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  display: grid;
+}
+
+.today-date dt {
+  font-size: 0.66rem;
+  font-weight: 550;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.today-date dd {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.today-skeleton {
+  min-height: 82px;
+}
+
+.today-skeleton .today-lead-text {
+  gap: 6px;
+}
+
+.skeleton-kicker {
+  width: 3rem;
+  height: 9px;
+}
+
+.skeleton-weekday {
+  width: 5.5rem;
+  height: 15px;
+}
+
+.today-skeleton .today-date {
+  gap: 6px;
+}
+
+.skeleton-label {
+  width: 2.5rem;
+  height: 8px;
+}
+
+.skeleton-value {
+  width: 75%;
+  height: 11px;
+}
+
 .btn {
   appearance: none;
   font-family: inherit;
@@ -1179,6 +1287,20 @@ input:focus-visible {
   .topbar-actions {
     justify-content: space-between;
   }
+
+  .today-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 12px 14px;
+  }
+
+  .today-lead {
+    padding-inline-end: 0;
+    padding-bottom: 7px;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--line);
+  }
 }
 
 /* Three quota columns get too narrow for the reset line; stack the windows as
@@ -1190,6 +1312,18 @@ input:focus-visible {
 
   .chatgpt-card .go-meters {
     grid-template-columns: 1fr;
+  }
+
+  .today-dates {
+    gap: 6px;
+  }
+
+  .today-date {
+    padding: 5px 7px;
+  }
+
+  .today-date dd {
+    font-size: 0.78rem;
   }
 }
 

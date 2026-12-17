@@ -42,6 +42,7 @@ from .opencode_go import GoUsageService
 from .pulse import read_pulse
 from .security import LoginThrottle, SecurityHeadersMiddleware
 from .tars import TarsCredit, TarsService
+from .today import read_today
 from .unit import read_unit
 
 logger = logging.getLogger("vitals")
@@ -220,7 +221,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         }
 
     async def panel_system(request: Request, live: bool) -> tuple[str, dict]:
-        # Local reads: no provider, no cache, and nothing to wait for.
+        # Local reads: no provider, no cache, and nothing to wait for. The date
+        # strip rides in the same response so it reloads with the system panel.
         disk, news, pulse = await asyncio.gather(
             asyncio.to_thread(
                 read_disk, settings.disk_path, settings.disk_threshold_gib
@@ -230,7 +232,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ),
             asyncio.to_thread(read_pulse, settings.pulse_path),
         )
-        return "panels/system.html", {"disk": disk, "news": news, "pulse": pulse}
+        return "panels/system.html", {
+            "today": read_today(),
+            "disk": disk,
+            "news": news,
+            "pulse": pulse,
+        }
 
     panels = {
         "go": panel_go,
