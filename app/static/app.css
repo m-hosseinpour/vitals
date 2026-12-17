@@ -1035,7 +1035,7 @@ code {
   display: flex;
   align-items: center;
   gap: 10px 20px;
-  padding: 12px 16px;
+  padding: 11px 16px;
 }
 
 .today-lead {
@@ -1071,21 +1071,26 @@ code {
   flex: 1;
   min-width: 0;
   margin: 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
 }
 
 .today-date {
+  flex: 1 1 auto;
   min-width: 0;
   padding: 5px 10px;
   background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: 10px;
-  display: grid;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  white-space: nowrap;
 }
 
 .today-date dt {
+  flex: 0 0 auto;
   font-size: 0.66rem;
   font-weight: 550;
   color: var(--muted);
@@ -1094,15 +1099,14 @@ code {
 
 .today-date dd {
   margin: 0;
-  font-size: 0.86rem;
-  font-weight: 600;
+  font-size: 1.12rem;
+  font-weight: 650;
   line-height: 1.55;
-  overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
 
 .today-skeleton {
-  min-height: 82px;
+  min-height: 64px;
 }
 
 .today-skeleton .today-lead-text {
@@ -1120,7 +1124,7 @@ code {
 }
 
 .today-skeleton .today-date {
-  gap: 6px;
+  gap: 8px;
 }
 
 .skeleton-label {
@@ -1129,8 +1133,9 @@ code {
 }
 
 .skeleton-value {
-  width: 75%;
-  height: 11px;
+  flex: 1;
+  min-width: 4rem;
+  height: 14px;
 }
 
 .btn {
@@ -1291,13 +1296,13 @@ input:focus-visible {
   .today-card {
     flex-direction: column;
     align-items: stretch;
-    gap: 8px;
-    padding: 12px 14px;
+    gap: 6px;
+    padding: 10px 14px;
   }
 
   .today-lead {
     padding-inline-end: 0;
-    padding-bottom: 7px;
+    padding-bottom: 5px;
     border-inline-end: 0;
     border-bottom: 1px solid var(--line);
   }
@@ -1315,15 +1320,16 @@ input:focus-visible {
   }
 
   .today-dates {
-    gap: 6px;
+    gap: 5px;
   }
 
   .today-date {
-    padding: 5px 7px;
+    padding: 3px 7px;
   }
 
+  .today-weekday,
   .today-date dd {
-    font-size: 0.78rem;
+    font-size: 1rem;
   }
 }
 
