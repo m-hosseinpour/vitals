@@ -23,7 +23,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from . import auth
 from .avalai import AccountCredit, CreditService
 from .chatgpt import ChatGptService
-from .config import Settings, load_settings
+from .config import CREDIT_PROVIDERS, Settings, load_settings
 from .disk import read_disk
 from .formatting import (
     ago,
@@ -36,6 +36,7 @@ from .formatting import (
     short_countdown,
     usd,
 )
+from .farsirouter import FarsiRouterCredit, FarsiRouterService
 from .hormouz import HormouzCredit, HormouzService
 from .opencode_go import GoUsageService
 from .pulse import read_pulse
@@ -103,7 +104,11 @@ async def _read_form(request: Request) -> FormData | None:
         return None
 
 
-def _latest(accounts: tuple[AccountCredit | HormouzCredit | TarsCredit, ...]):
+def _latest(
+    accounts: tuple[
+        AccountCredit | HormouzCredit | TarsCredit | FarsiRouterCredit, ...
+    ],
+):
     stamps = [
         account.fetched_at for account in accounts if account.fetched_at is not None
     ]
@@ -126,6 +131,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.chatgpt = ChatGptService(settings)
         app.state.hormouz = HormouzService(settings)
         app.state.tars = TarsService(settings)
+        app.state.farsirouter = FarsiRouterService(settings)
         try:
             yield
         finally:
@@ -134,6 +140,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await app.state.chatgpt.aclose()
             await app.state.hormouz.aclose()
             await app.state.tars.aclose()
+            await app.state.farsirouter.aclose()
 
     app = FastAPI(
         title="Vitals",
@@ -143,9 +150,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
 
-    async def credit_card(request: Request, *, live: bool):
-        if settings.credit_provider == "tars":
+    credit_labels = {
+        "hormouz": settings.hormouz.label,
+        "tars": settings.tars.label,
+        "farsirouter": settings.farsirouter.label,
+    }
+    credit_provider_options = [
+        (name, credit_labels[name]) for name in CREDIT_PROVIDERS
+    ]
+
+    async def credit_card(request: Request, provider: str, *, live: bool):
+        if provider == "tars":
             return await request.app.state.tars.summary(live=live)
+        if provider == "farsirouter":
+            return await request.app.state.farsirouter.summary(live=live)
         return await request.app.state.hormouz.summary(live=live)
 
     @app.get("/", response_class=HTMLResponse)
@@ -155,7 +173,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # The page carries placeholders only: every panel reads its own provider
         # from the browser, so opening the dashboard never waits for the slowest
         # one and a slow provider cannot hold the other cards back.
-        return _render(request, "dashboard.html", {"csrf": auth.csrf_token(request)})
+        return _render(
+            request,
+            "dashboard.html",
+            {
+                "csrf": auth.csrf_token(request),
+                "credit_provider": settings.credit_provider,
+                "credit_provider_values": ",".join(CREDIT_PROVIDERS),
+            },
+        )
 
     async def panel_go(request: Request, live: bool) -> tuple[str, dict]:
         go_accounts = await request.app.state.go_usage.summary(live=live)
@@ -181,10 +207,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         }
 
     async def panel_credit(request: Request, live: bool) -> tuple[str, dict]:
-        credit = await credit_card(request, live=live)
+        provider = request.query_params.get("provider", "").strip().lower()
+        if provider not in CREDIT_PROVIDERS:
+            provider = settings.credit_provider
+        credit = await credit_card(request, provider, live=live)
         return "panels/credit.html", {
             "credit": credit,
-            "credit_provider": settings.credit_provider,
+            "credit_provider": provider,
+            "credit_providers": credit_provider_options,
             "updated_at": _latest((credit,)),
             "live_failed": _live_failed(live, credit),
         }

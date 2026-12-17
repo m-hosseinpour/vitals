@@ -1,4 +1,4 @@
 {% import "_macros.html" as ui %}
 {% call ui.panel_body(updated_at=updated_at, live_failed=live_failed) %}
-  {% if credit_provider == "tars" %}{{ ui.tars_card(credit) }}{% else %}{{ ui.hormouz_card(credit) }}{% endif %}
+  {% if credit_provider == "tars" %}{{ ui.tars_card(credit, credit_providers, credit_provider) }}{% elif credit_provider == "farsirouter" %}{{ ui.farsirouter_card(credit, credit_providers, credit_provider) }}{% else %}{{ ui.hormouz_card(credit, credit_providers, credit_provider) }}{% endif %}
 {% endcall %}

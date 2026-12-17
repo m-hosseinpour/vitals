@@ -20,8 +20,21 @@
 
   const panelUrl = dashboard.dataset.panelUrl;
   const panels = Array.from(dashboard.querySelectorAll("[data-panel]"));
+  const creditPanel = panels.find((panel) => panel.dataset.panel === "credit");
   const refreshButton = document.querySelector("[data-refresh]");
   const refreshLabel = refreshButton?.querySelector(".refresh-label");
+
+  const CREDIT_STORAGE_KEY = "vitals.credit-provider";
+  const creditOptions = (dashboard.dataset.creditProviders || "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+  const defaultCreditProvider = creditOptions.includes(
+    dashboard.dataset.creditProviderDefault
+  )
+    ? dashboard.dataset.creditProviderDefault
+    : creditOptions[0] || "";
+  let creditProvider = defaultCreditProvider;
 
   const LABELS = {
     idle: "به‌روزرسانی",
@@ -40,9 +53,50 @@
 
   let busy = false;
   let pendingManual = false;
+  let pendingCreditRefresh = false;
   let lastFetch = Date.now();
   let latestCredit = null;
   let resetTimer;
+
+  function setCreditProvider(value) {
+    if (!creditOptions.includes(value)) {
+      return false;
+    }
+    creditProvider = value;
+    const select = dashboard.querySelector("[data-credit-provider]");
+    if (select && select.value !== value) {
+      select.value = value;
+    }
+    return true;
+  }
+
+  function readSavedCreditProvider() {
+    try {
+      const saved = window.localStorage.getItem(CREDIT_STORAGE_KEY);
+      if (saved && creditOptions.includes(saved)) {
+        return saved;
+      }
+    } catch (error) {
+      // Storage can be unavailable; the server default still works.
+    }
+    return defaultCreditProvider;
+  }
+
+  function saveCreditProvider(value) {
+    try {
+      window.localStorage.setItem(CREDIT_STORAGE_KEY, value);
+    } catch (error) {
+      // Keep the selection for this visit even when storage is unavailable.
+    }
+  }
+
+  function resetHeaderTimestamp() {
+    latestCredit = null;
+    const target = document.querySelector("[data-updated-label]");
+    if (target) {
+      target.textContent = "—";
+    }
+  }
 
   function setButtonState(state, message = "") {
     if (!refreshButton || !refreshLabel) {
@@ -124,6 +178,8 @@
 
   async function loadPanel(panel, live) {
     const name = panel.dataset.panel;
+    const isCredit = panel === creditPanel;
+    const requestedProvider = isCredit ? creditProvider : null;
     let dimmed = false;
     const dimTimer = window.setTimeout(() => {
       dimmed = true;
@@ -141,6 +197,9 @@
       // provider now, past its cache and error backoff.
       if (live) {
         target.searchParams.set("live", "1");
+      }
+      if (isCredit && requestedProvider) {
+        target.searchParams.set("provider", requestedProvider);
       }
       const response = await fetch(target, {
         headers: { Accept: "text/html" },
@@ -161,8 +220,24 @@
       if (!next) {
         throw new Error("missing panel body");
       }
+      if (isCredit && requestedProvider !== creditProvider) {
+        return { name, ok: true, liveFailed: false, superseded: true };
+      }
+      const focusedSelect = isCredit
+        ? document.activeElement?.closest?.("[data-credit-provider]")
+        : null;
       const imported = document.importNode(next, true);
-      panel.replaceChildren(imported);
+      const currentBody = panel.querySelector("[data-panel-body]");
+      if (currentBody) {
+        currentBody.replaceWith(imported);
+      } else {
+        panel.replaceChildren(imported);
+      }
+      if (focusedSelect) {
+        panel
+          .querySelector("[data-credit-provider]")
+          ?.focus({ preventScroll: true });
+      }
       updateHeaderTimestamp(imported);
       return {
         name,
@@ -170,6 +245,9 @@
         liveFailed: imported.dataset.liveFailed === "1",
       };
     } catch (error) {
+      if (isCredit && requestedProvider !== creditProvider) {
+        return { name, ok: true, liveFailed: false, superseded: true };
+      }
       markFailure(panel);
       return { name, ok: false, liveFailed: false };
     } finally {
@@ -247,7 +325,11 @@
 
     if (pendingManual) {
       pendingManual = false;
+      pendingCreditRefresh = false;
       refresh(true, true);
+    } else if (pendingCreditRefresh) {
+      pendingCreditRefresh = false;
+      refresh(false, false);
     }
   }
 
@@ -258,6 +340,28 @@
     }
     event.preventDefault();
     refresh(true, true);
+  });
+
+  if (creditOptions.length) {
+    setCreditProvider(readSavedCreditProvider());
+  }
+
+  dashboard.addEventListener("change", (event) => {
+    const select = event.target.closest?.("[data-credit-provider]");
+    if (!select) {
+      return;
+    }
+    if (!setCreditProvider(select.value)) {
+      select.value = creditProvider;
+      return;
+    }
+    saveCreditProvider(creditProvider);
+    resetHeaderTimestamp();
+    if (busy) {
+      pendingCreditRefresh = true;
+      return;
+    }
+    refresh(false, false);
   });
 
   window.setInterval(() => {

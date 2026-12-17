@@ -25,11 +25,13 @@ DEFAULT_HORMOUZ_ENDPOINT = "https://api.hormouz.net/mcp"
 DEFAULT_HORMOUZ_BILLING_URL = "https://app.hormouz.net/billing"
 DEFAULT_TARS_WALLET_ENDPOINT = "https://tars.chat/api/wallet"
 DEFAULT_TARS_WALLET_URL = "https://tars.chat/wallet"
+DEFAULT_FARSIROUTER_MCP_ENDPOINT = "https://farsirouter.ir/mcp"
+DEFAULT_FARSIROUTER_WALLET_URL = "https://farsirouter.ir/wallet"
 DEFAULT_GO_ENDPOINT = "https://opencode.ai/zen/go/v1/usage"
 DEFAULT_CHATGPT_SESSION_ENDPOINT = "https://chatgpt.com/api/auth/session"
 DEFAULT_CHATGPT_USAGE_ENDPOINT = "https://chatgpt.com/backend-api/wham/usage"
 DEFAULT_CHATGPT_USAGE_URL = "https://chatgpt.com/codex/settings/usage"
-CREDIT_PROVIDERS = ("hormouz", "tars")
+CREDIT_PROVIDERS = ("hormouz", "tars", "farsirouter")
 
 
 class ConfigError(RuntimeError):
@@ -147,6 +149,14 @@ class TarsConfig:
 
 
 @dataclass(frozen=True)
+class FarsiRouterConfig:
+    key: str
+    label: str
+    endpoint: str
+    wallet_url: str
+
+
+@dataclass(frozen=True)
 class ChatGptConfig:
     cookie: str
     label: str
@@ -196,6 +206,7 @@ class Settings:
     personal: AccountConfig
     hormouz: HormouzConfig
     tars: TarsConfig
+    farsirouter: FarsiRouterConfig
     chatgpt: ChatGptConfig
     go_endpoint: str
     go_proxy: str
@@ -265,6 +276,15 @@ def load_settings() -> Settings:
         _text("TARS_WALLET_URL", DEFAULT_TARS_WALLET_URL),
     )
     tars_cookie = _cookie_header("TARS_SESSION_COOKIE")
+
+    farsirouter_endpoint = _https_url(
+        "FARSIROUTER_MCP_ENDPOINT",
+        _text("FARSIROUTER_MCP_ENDPOINT", DEFAULT_FARSIROUTER_MCP_ENDPOINT),
+    )
+    farsirouter_wallet_url = _https_url(
+        "FARSIROUTER_WALLET_URL",
+        _text("FARSIROUTER_WALLET_URL", DEFAULT_FARSIROUTER_WALLET_URL),
+    )
 
     # ChatGPT has no API key; the card exchanges this web session cookie for a
     # fresh access token. The endpoints are internal and may move, so both stay
@@ -360,6 +380,12 @@ def load_settings() -> Settings:
             label=_text("TARS_LABEL", "تارس"),
             endpoint=tars_endpoint,
             wallet_url=tars_wallet_url,
+        ),
+        farsirouter=FarsiRouterConfig(
+            key=_text("FARSIROUTER_API_KEY"),
+            label=_text("FARSIROUTER_LABEL", "فارسی روتر"),
+            endpoint=farsirouter_endpoint,
+            wallet_url=farsirouter_wallet_url,
         ),
         chatgpt=ChatGptConfig(
             cookie=chatgpt_cookie,

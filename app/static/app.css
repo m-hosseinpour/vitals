@@ -235,6 +235,30 @@ code {
   opacity: 0.55;
 }
 
+.credit-select {
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 650;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  min-height: 34px;
+  max-width: 100%;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+
+.credit-select:hover {
+  border-color: var(--accent);
+}
+
+.credit-select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 /* The disk and news cards are single figures; the pulse list carries four rows
    and the widths they need, so it gets the larger share. */
 .system {
