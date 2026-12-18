@@ -214,7 +214,7 @@ class HormouzService:
         self._settings = settings
         self._config = settings.hormouz
         self._client = httpx.AsyncClient(
-            timeout=httpx.Timeout(settings.http_timeout, connect=5.0),
+            timeout=httpx.Timeout(settings.http_timeout),
             follow_redirects=False,
             # Do not let an environment proxy silently receive the account key.
             trust_env=False,

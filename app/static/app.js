@@ -11,9 +11,9 @@
   // A warm-cache panel answers in milliseconds; dimming it for that long every
   // thirty seconds would be worse than showing nothing.
   const LOADING_DELAY_MS = 250;
-  // Give up on a panel that never settles, or it would stay dimmed and swallow
-  // the rest of the cycle without a trace.
-  const REQUEST_TIMEOUT_MS = 30000;
+  // Leave headroom over the server's provider timeout so the browser does not
+  // abort a panel before the backend answers.
+  const REQUEST_TIMEOUT_MS = 65000;
   // Coming back after this long means the cache is older than the user's
   // patience, so the return refresh reads the providers instead of the cache.
   const LIVE_AFTER_AWAY_MS = 30000;
