@@ -23,6 +23,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from . import auth
 from .avalai import AccountCredit, CreditService
 from .chatgpt import ChatGptService
+from .commandcode import CommandCodeService
 from .config import CREDIT_PROVIDERS, Settings, load_settings
 from .disk import read_disk
 from .formatting import (
@@ -38,7 +39,6 @@ from .formatting import (
 )
 from .farsirouter import FarsiRouterCredit, FarsiRouterService
 from .hormouz import HormouzCredit, HormouzService
-from .opencode_go import GoUsageService
 from .pulse import read_pulse
 from .security import LoginThrottle, SecurityHeadersMiddleware
 from .tars import TarsCredit, TarsService
@@ -128,7 +128,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.credit = CreditService(settings)
-        app.state.go_usage = GoUsageService(settings)
+        app.state.commandcode = CommandCodeService(settings)
         app.state.chatgpt = ChatGptService(settings)
         app.state.hormouz = HormouzService(settings)
         app.state.tars = TarsService(settings)
@@ -137,7 +137,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             yield
         finally:
             await app.state.credit.aclose()
-            await app.state.go_usage.aclose()
+            await app.state.commandcode.aclose()
             await app.state.chatgpt.aclose()
             await app.state.hormouz.aclose()
             await app.state.tars.aclose()
@@ -184,11 +184,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             },
         )
 
-    async def panel_go(request: Request, live: bool) -> tuple[str, dict]:
-        go_accounts = await request.app.state.go_usage.summary(live=live)
-        return "panels/go.html", {
-            "go_accounts": go_accounts,
-            "live_failed": _live_failed(live, *go_accounts),
+    async def panel_commandcode(request: Request, live: bool) -> tuple[str, dict]:
+        commandcode = await request.app.state.commandcode.summary(live=live)
+        return "panels/commandcode.html", {
+            "commandcode": commandcode,
+            "live_failed": _live_failed(live, commandcode),
         }
 
     async def panel_chatgpt(request: Request, live: bool) -> tuple[str, dict]:
@@ -240,7 +240,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         }
 
     panels = {
-        "go": panel_go,
+        "commandcode": panel_commandcode,
         "chatgpt": panel_chatgpt,
         "avalai": panel_avalai,
         "credit": panel_credit,

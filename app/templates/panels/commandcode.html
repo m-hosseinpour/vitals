@@ -1,0 +1,4 @@
+{% import "_macros.html" as ui %}
+{% call ui.panel_body(live_failed=live_failed) %}
+  {{ ui.commandcode_card(commandcode) }}
+{% endcall %}

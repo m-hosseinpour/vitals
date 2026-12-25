@@ -52,6 +52,14 @@
   </svg>
 {% endmacro %}
 
+{% macro commandcode_icon() %}
+  <svg class="account-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M8.5 8 5 12l3.5 4"></path>
+    <path d="m15.5 8 3.5 4-3.5 4"></path>
+    <path d="m13.5 6-3 12"></path>
+  </svg>
+{% endmacro %}
+
 {% macro chatgpt_icon() %}
   <svg class="account-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <path d="M12 3.5l1.8 4.7L18.5 10l-4.7 1.8L12 16.5l-1.8-4.7L5.5 10l4.7-1.8z"></path>
@@ -333,6 +341,79 @@
     <div class="account-body">
       <ul class="go-meters">
         {% for meter in account.meters %}{{ go_meter_row(meter) }}{% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  {% if account.error %}
+    <p class="notice notice-warn" role="status">
+      {{ account.error }}
+      {% if account.source == "stale" %}اعداد از آخرین دریافت موفق هستند و ممکن است قدیمی باشند.{% endif %}
+    </p>
+  {% endif %}
+</article>
+{% endmacro %}
+
+{% macro commandcode_meter_row(meter) %}
+{% set has_reset = meter.resets_at is not none %}
+<li class="go-meter" title="{% if has_reset %}بازنشانی: {{ meter.resets_at|countdown }} · ساعت {{ meter.resets_at|clock }} تهران{% else %}زمان بازنشانی نامعلوم{% endif %}">
+  <div class="go-meter-top">
+    <span class="go-meter-name">
+      <span class="go-meter-label">{{ meter.note_label }}</span>
+      {% if meter.limited %}<span class="chip chip-danger">محدودشده</span>{% endif %}
+    </span>
+    {% if not meter.limited %}
+      <span class="go-meter-value">{{ meter.remaining|percent }} <small>باقی</small></span>
+    {% endif %}
+  </div>
+  <progress class="bar{% if meter.tone %} bar-{{ meter.tone }}{% endif %}" value="{{ meter.remaining|round|int }}" max="100" aria-label="{{ meter.note_label }}: {{ meter.remaining|percent }} باقی‌مانده">{{ meter.remaining|round|int }}٪</progress>
+  <div class="go-meter-meta">
+    {% if has_reset %}
+      <span>بازنشانی {{ meter.resets_at|short_countdown }} · {{ meter.resets_at|clock }} تهران</span>
+    {% else %}
+      <span>زمان بازنشانی نامعلوم</span>
+    {% endif %}
+  </div>
+</li>
+{% endmacro %}
+
+{% macro commandcode_card(account) %}
+<article class="account go-card commandcode-card" data-slot="commandcode">
+  <div class="account-head">
+    <div class="account-title">
+      <span class="account-icon">{{ commandcode_icon() }}</span>
+      <h2>{{ account.label }}</h2>
+    </div>
+    <div class="account-tools">
+      <span class="chip chip-{{ account.chip_tone }}"><span class="chip-dot"></span>{{ account.chip_text }}</span>
+      {% if account.usage_url %}
+        <a class="account-link" href="{{ account.usage_url }}" target="_blank" rel="noopener noreferrer" title="صفحهٔ مصرف در CommandCode">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 4h6v6"></path>
+            <path d="M20 4 11 13"></path>
+            <path d="M18 14.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h4.5"></path>
+          </svg>
+          مصرف
+        </a>
+      {% endif %}
+    </div>
+  </div>
+  <p class="account-sub">
+    {{ account.source_text }}{% if account.fetched_at %} — {{ account.fetched_at|ago }} ({{ account.fetched_at|clock }}){% endif %}{% if account.meters and account.limit_note %} · {{ account.limit_note }}{% endif %}
+  </p>
+
+  {% if not account.configured %}
+    <div class="empty-state">
+      <p>کلید API کامندکد تنظیم نشده است.</p>
+      <p class="empty-hint">
+        این متغیرها را در فایل <code dir="ltr">.env</code> بگذارید و سرویس را دوباره راه‌اندازی کنید:
+        {% for name in account.missing %}<code dir="ltr">{{ name }}</code>{% if not loop.last %}، {% endif %}{% endfor %}
+      </p>
+    </div>
+  {% elif account.meters %}
+    <div class="account-body">
+      <ul class="go-meters">
+        {% for meter in account.meters %}{{ commandcode_meter_row(meter) }}{% endfor %}
       </ul>
     </div>
   {% endif %}

@@ -28,6 +28,9 @@ DEFAULT_TARS_WALLET_URL = "https://tars.chat/wallet"
 DEFAULT_FARSIROUTER_MCP_ENDPOINT = "https://farsirouter.ir/mcp"
 DEFAULT_FARSIROUTER_WALLET_URL = "https://farsirouter.ir/wallet"
 DEFAULT_GO_ENDPOINT = "https://opencode.ai/zen/go/v1/usage"
+DEFAULT_COMMANDCODE_ENDPOINT = "https://api.commandcode.ai"
+DEFAULT_COMMANDCODE_USAGE_URL = "https://commandcode.ai/settings/usage"
+DEFAULT_COMMANDCODE_CLI_VERSION = "1.96.2"
 DEFAULT_CHATGPT_SESSION_ENDPOINT = "https://chatgpt.com/api/auth/session"
 DEFAULT_CHATGPT_USAGE_ENDPOINT = "https://chatgpt.com/backend-api/wham/usage"
 DEFAULT_CHATGPT_USAGE_URL = "https://chatgpt.com/codex/settings/usage"
@@ -194,6 +197,21 @@ class GoAccountConfig:
 
 
 @dataclass(frozen=True)
+class CommandCodeConfig:
+    key: str
+    label: str
+    endpoint: str
+    usage_url: str
+    cli_version: str
+    proxy: str
+    cache_ttl: int
+
+    @property
+    def missing_env(self) -> tuple[str, ...]:
+        return () if self.key else ("COMMANDCODE_API_KEY",)
+
+
+@dataclass(frozen=True)
 class Settings:
     secret_key: str
     password_hash: str
@@ -221,6 +239,7 @@ class Settings:
     go_proxy: str
     go_cache_ttl: int
     go_personal: GoAccountConfig
+    commandcode: CommandCodeConfig
 
     @property
     def session_idle_seconds(self) -> int:
@@ -331,6 +350,29 @@ def load_settings() -> Settings:
     # is set only where the direct route to the provider is unusably slow.
     go_proxy = _proxy_url("OPENCODE_GO_PROXY", _text("OPENCODE_GO_PROXY"))
 
+    # Command Code has no public billing endpoint; the official CLI reads the
+    # undocumented /alpha/* routes on the API root with a bearer key and its
+    # client version header. Keep the endpoint and version configurable so a
+    # provider change does not need a code release.
+    commandcode_endpoint = _https_url(
+        "COMMANDCODE_ENDPOINT",
+        _text("COMMANDCODE_ENDPOINT", DEFAULT_COMMANDCODE_ENDPOINT),
+    )
+    commandcode_usage_url = _https_url(
+        "COMMANDCODE_USAGE_URL",
+        _text("COMMANDCODE_USAGE_URL", DEFAULT_COMMANDCODE_USAGE_URL),
+    )
+    commandcode_key = _api_key("COMMANDCODE_API_KEY")
+    commandcode_cli_version = _text(
+        "COMMANDCODE_CLI_VERSION", DEFAULT_COMMANDCODE_CLI_VERSION
+    )
+    if not commandcode_cli_version:
+        commandcode_cli_version = DEFAULT_COMMANDCODE_CLI_VERSION
+    commandcode_cli_version = _header_value(
+        "COMMANDCODE_CLI_VERSION", commandcode_cli_version
+    )
+    commandcode_proxy = _proxy_url("COMMANDCODE_PROXY", _text("COMMANDCODE_PROXY"))
+
     # No existence check: a mount can appear after the service starts, and the card
     # shows a read failure rather than the process refusing to boot.
     disk_path = _text("VITALS_DISK_PATH", "/")
@@ -414,5 +456,16 @@ def load_settings() -> Settings:
             key=_text("OPENCODE_GO_PERSONAL_API_KEY"),
             workspace_id=_text("OPENCODE_GO_PERSONAL_WORKSPACE_ID"),
             label=_text("OPENCODE_GO_PERSONAL_LABEL", "OpenCode Go — شخصی"),
+        ),
+        commandcode=CommandCodeConfig(
+            key=commandcode_key,
+            label=_text("COMMANDCODE_LABEL", "CommandCode — شخصی"),
+            endpoint=commandcode_endpoint,
+            usage_url=commandcode_usage_url,
+            cli_version=commandcode_cli_version,
+            proxy=commandcode_proxy,
+            # Windows move slowly, so the Command Code account read can be cached
+            # longer than the AvalAI credit.
+            cache_ttl=_int("COMMANDCODE_CACHE_TTL", 300, low=30, high=3600),
         ),
     )
