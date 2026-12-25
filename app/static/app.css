@@ -231,7 +231,8 @@ code {
   transition: opacity 180ms ease;
 }
 
-.panel.is-working > .panel-body > .account {
+.panel.is-working > .panel-body > .account,
+.panel.is-working > .panel-body > .system-pair > .account {
   opacity: 0.55;
 }
 
@@ -282,8 +283,8 @@ code {
   display: none;
 }
 
-/* The disk and news cards are single figures; the pulse list carries four rows
-   and the widths they need, so it gets the larger share. */
+/* The system row mirrors the two-column row above it: the pulse card takes one
+   half on its own, and the two single-figure cards share the other half equally. */
 .system {
   margin-top: 14px;
 }
@@ -293,9 +294,18 @@ code {
   align-items: stretch;
 }
 
+.system-pair {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
 @media (min-width: 900px) {
-  .system > .panel {
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr) minmax(0, 2.3fr);
+  .system > .panel,
+  .system-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

@@ -3,7 +3,9 @@
   {{ ui.today_card(today) }}
 {% endcall %}
 {% call ui.panel_body(part="system") %}
-  {{ ui.disk_card(disk) }}
-  {{ ui.news_card(news) }}
+  <div class="system-pair">
+    {{ ui.disk_card(disk) }}
+    {{ ui.news_card(news) }}
+  </div>
   {{ ui.pulse_card(pulse) }}
 {% endcall %}
