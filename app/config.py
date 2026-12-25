@@ -457,7 +457,7 @@ def load_settings() -> Settings:
         ),
         chatgpt=ChatGptConfig(
             cookie=chatgpt_cookie,
-            label=_text("CHATGPT_LABEL", "ChatGPT Plus"),
+            label=_text("CHATGPT_LABEL", "ChatGPT Plus — شرکت"),
             session_endpoint=chatgpt_session_endpoint,
             usage_endpoint=chatgpt_usage_endpoint,
             usage_url=chatgpt_usage_url,

@@ -854,11 +854,13 @@ code {
   gap: 4px 10px;
 }
 
+/* Label and time always occupy two fixed lines, so all four rows share the same
+   height and stay aligned instead of some wrapping and others not. */
 .pulse-main {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 8px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
   min-width: 0;
 }
 
@@ -895,7 +897,8 @@ code {
   padding: 1px 7px;
 }
 
-.pulse-error {
+.pulse-error,
+.pulse-warning {
   grid-column: 1 / -1;
   margin: 4px 0 0;
   overflow-wrap: anywhere;

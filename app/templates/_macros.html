@@ -165,6 +165,9 @@
           {% if row.error %}
             <p class="notice notice-error pulse-error" role="status">{{ row.error }}</p>
           {% endif %}
+          {% if row.warning %}
+            <p class="notice notice-warn pulse-warning" role="status">{{ row.warning }}</p>
+          {% endif %}
         </li>
       {% endfor %}
     </ul>

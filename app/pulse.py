@@ -12,7 +12,7 @@ may be shown as a healthy run.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -29,6 +29,7 @@ CHIP_TEXT = {
     "never": "اجرایی ثبت نشده",
     "failed": "ارسال ناموفق",
     "unbuilt": "چیزی ساخته نشد",
+    "degraded": "متن جایگزین",
     "ok": "اجرا شد",
 }
 
@@ -36,6 +37,7 @@ CHIP_TONE = {
     "never": "muted",
     "failed": "danger",
     "unbuilt": "warn",
+    "degraded": "warn",
     "ok": "ok",
 }
 
@@ -52,6 +54,7 @@ class RunRecord:
     sent: int
     failed: int
     errors: list[str]
+    warnings: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -70,6 +73,8 @@ class PulseRow:
         # while another was. A row whose own producer never ran is not "quiet".
         if self.name not in self.record.producers:
             return "unbuilt"
+        if self.record.warnings:
+            return "degraded"
         return "ok"
 
     @property
@@ -95,6 +100,14 @@ class PulseRow:
             return ""
         assert self.record is not None
         return self.record.errors[0] if self.record.errors else NO_REASON
+
+    @property
+    def warning(self) -> str:
+        """The first degradation notice, for the warning state only."""
+        if self.state != "degraded":
+            return ""
+        assert self.record is not None
+        return self.record.warnings[0] if self.record.warnings else NO_REASON
 
 
 @dataclass(frozen=True)
@@ -172,9 +185,18 @@ def parse_line(line: str) -> RunRecord | None:
     errors = _names(raw.get("errors", []))
     if errors is None:
         return None
+    warnings = _names(raw.get("warnings", []))
+    if warnings is None:
+        return None
 
     return RunRecord(
-        ts=ts, only=only, producers=producers, sent=sent, failed=failed, errors=errors
+        ts=ts,
+        only=only,
+        producers=producers,
+        sent=sent,
+        failed=failed,
+        errors=errors,
+        warnings=warnings,
     )
 
 
