@@ -1,20 +1,28 @@
-"""A systemd unit's last run, read for the news-sender card.
+"""The news sender's last run: systemd state plus its small run-status record.
 
 The Bale news digest is a systemd oneshot unit on a short timer. A crashed run
 leaves systemd with a non-success result, and a timer that stops firing leaves
 the last completion timestamp ageing. Those two facts tell a quiet day (the run
 succeeds, the filter sends nothing) from a dead sender.
 
-Only the unit's own state is read. Its log, environment and message contents are
-never touched.
+When a run is activating, systemd clears the previous exit timestamp, so a
+failed run followed immediately by another start would look alive. The sender
+therefore also writes a tiny JSON record after every run (``ts``, ``ok`` and an
+optional ``error``); when configured, that record is the last completed run's
+result and can show a failure even while the next run is already starting.
+
+Only the unit's own state and that status record are read. The sender's log,
+environment and message contents are never touched.
 """
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 # systemd unit names used here contain ASCII alphanumerics and a few punctuation
 # marks, including template instances such as ``name@instance.service``.
@@ -37,7 +45,7 @@ CHIP_TONE = {
     "notfound": "warn",
     "error": "warn",
     "no_run": "muted",
-    "running": "ok",
+    "running": "muted",
     "stuck": "danger",
     "failed": "danger",
     "stale": "danger",
@@ -66,6 +74,19 @@ PROPERTIES = (
 )
 
 PROBE_TIMEOUT = 3
+STATUS_MAX_BYTES = 8 * 1024
+STATUS_ERROR_CHARS = 300
+STATUS_CLOCK_SKEW = timedelta(seconds=30)
+DANGER_STATES = {"failed", "stuck", "stale"}
+
+
+@dataclass(frozen=True)
+class RunStatus:
+    """The sender's own record of its last completed run."""
+
+    ts: datetime
+    ok: bool
+    error: str = ""
 
 
 @dataclass(frozen=True)
@@ -79,6 +100,7 @@ class UnitPulse:
     status: int | None = None
     error: str = ""
     stale_minutes: int = 0
+    run_error: str = ""
 
     @property
     def chip_text(self) -> str:
@@ -94,6 +116,8 @@ class UnitPulse:
             return "در حال اجرا"
         if self.state == "no_run" or not self.result:
             return "—"
+        if self.result == "status-failed":
+            return "ناموفق"
         if self.result == "exit-code":
             if self.status is not None:
                 return f"کد خروج {self.status}"
@@ -107,6 +131,8 @@ class UnitPulse:
     @property
     def notice(self) -> str:
         if self.state == "failed":
+            if self.run_error:
+                return f"آخرین اجرا ناموفق بود: {self.run_error}"
             return f"آخرین اجرا ناموفق بود ({self.result_text})."
         if self.state == "stale":
             return f"اجرای قبلی بیش از {self.stale_minutes} دقیقه پیش بوده است."
@@ -188,7 +214,128 @@ def _run_probe(unit: str) -> tuple[dict[str, str] | None, str]:
     return _fields(proc.stdout), ""
 
 
-def read_unit(unit: str, stale_minutes: int) -> UnitPulse:
+def _iso_timestamp(value: object) -> datetime | None:
+    """An ISO timestamp from the sender's status file, or ``None``."""
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = datetime.fromisoformat(value)
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=UTC)
+        parsed = parsed.astimezone(UTC)
+    except (OverflowError, ValueError):
+        return None
+    if not 2000 <= parsed.year <= 2100:
+        return None
+    return parsed
+
+
+def _read_run_status(path_text: str) -> tuple[RunStatus | None, str]:
+    """Read the sender's last-run record; a missing or bad file is an error."""
+    raw_path = path_text.strip()
+    if not raw_path:
+        return None, ""
+
+    path = Path(raw_path)
+    try:
+        info = path.stat()
+    except FileNotFoundError:
+        return None, (
+            "فایل وضعیت اجرا پیدا نشد؛ VITALS_NEWS_STATUS_PATH را بررسی کنید."
+        )
+    except OSError as exc:
+        reason = exc.strerror or str(exc)
+        return None, f"خواندن فایل وضعیت اجرا ممکن نشد: {reason}"
+
+    if info.st_size > STATUS_MAX_BYTES:
+        return None, "فایل وضعیت اجرا بیش از حد بزرگ است."
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        reason = exc.strerror or str(exc)
+        return None, f"خواندن فایل وضعیت اجرا ممکن نشد: {reason}"
+    except UnicodeError:
+        return None, "فایل وضعیت اجرا قابل خواندن نبود."
+
+    try:
+        payload = json.loads(raw)
+    except ValueError:
+        return None, "فایل وضعیت اجرا قابل خواندن نبود."
+    if not isinstance(payload, dict):
+        return None, "فایل وضعیت اجرا قابل خواندن نبود."
+
+    ts = _iso_timestamp(payload.get("ts"))
+    ok = payload.get("ok")
+    error_value = payload.get("error", "")
+    if ts is None or not isinstance(ok, bool) or not isinstance(error_value, str):
+        return None, "فایل وضعیت اجرا قابل خواندن نبود."
+
+    error = " ".join(error_value.split())[:STATUS_ERROR_CHARS]
+    return RunStatus(ts=ts, ok=ok, error=error), ""
+
+
+def _apply_run_status(pulse: UnitPulse, status_path: str) -> UnitPulse:
+    """Let the sender's own last-run record override a misleading systemd state."""
+    raw_path = status_path.strip() if status_path else ""
+    if not raw_path:
+        return pulse
+
+    status, error = _read_run_status(raw_path)
+    if status is None:
+        if pulse.state in DANGER_STATES:
+            return pulse
+        return replace(pulse, state="error", error=error)
+
+    if not status.ok:
+        if pulse.state == "stuck":
+            return pulse
+        if pulse.state == "failed":
+            return replace(pulse, run_error=status.error)
+        last_run = status.ts
+        if pulse.last_run is not None and pulse.last_run > last_run:
+            last_run = pulse.last_run
+        return replace(
+            pulse,
+            state="failed",
+            last_run=last_run,
+            result="status-failed",
+            status=None,
+            run_error=status.error,
+        )
+
+    # The last completed run succeeded, but a newer crash or overlong current
+    # run is still a failure that systemd already knows about.
+    if pulse.state in {"running", "failed", "stuck"}:
+        return pulse
+
+    if (
+        pulse.state == "ok"
+        and pulse.last_run is not None
+        and status.ts + STATUS_CLOCK_SKEW < pulse.last_run
+    ):
+        return replace(
+            pulse,
+            state="error",
+            error="فایل وضعیت اجرا با آخرین اجرای سرویس هم‌خوان نیست.",
+        )
+
+    last_run = status.ts
+    if pulse.last_run is not None and pulse.last_run > last_run:
+        last_run = pulse.last_run
+    ok_pulse = replace(
+        pulse,
+        state="ok",
+        last_run=last_run,
+        result="success",
+        status=0,
+        run_error="",
+    )
+    if _older_than(last_run, pulse.stale_minutes):
+        return replace(ok_pulse, state="stale")
+    return ok_pulse
+
+
+def read_unit(unit: str, stale_minutes: int, status_path: str = "") -> UnitPulse:
     unit = unit.strip()
     if not unit:
         return UnitPulse(state="unconfigured")
@@ -238,21 +385,19 @@ def read_unit(unit: str, stale_minutes: int) -> UnitPulse:
         # A oneshot is "activating" while it runs and "active" only with
         # RemainAfterExit. The start timestamp is the age of this invocation.
         if started_at is None:
-            return replace(pulse, state="no_run")
-        if _older_than(started_at, stale_minutes):
-            return replace(pulse, state="stuck")
-        return replace(pulse, state="running")
+            pulse = replace(pulse, state="no_run")
+        elif _older_than(started_at, stale_minutes):
+            pulse = replace(pulse, state="stuck")
+        else:
+            pulse = replace(pulse, state="running")
+    elif active == "failed" or (result and result != "success") or (status or 0) != 0:
+        pulse = replace(pulse, state="failed")
+    elif last_run is None:
+        pulse = replace(pulse, state="no_run")
+    elif _older_than(last_run, stale_minutes):
+        pulse = replace(pulse, state="stale")
 
-    if active == "failed" or (result and result != "success") or (status or 0) != 0:
-        return replace(pulse, state="failed")
-
-    if last_run is None:
-        return replace(pulse, state="no_run")
-
-    if _older_than(last_run, stale_minutes):
-        return replace(pulse, state="stale")
-
-    return pulse
+    return _apply_run_status(pulse, status_path)
 
 
 def _older_than(value: datetime, minutes: int) -> bool:

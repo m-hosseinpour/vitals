@@ -230,7 +230,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 read_disk, settings.disk_path, settings.disk_threshold_gib
             ),
             asyncio.to_thread(
-                read_unit, settings.news_unit, settings.news_stale_minutes
+                read_unit,
+                settings.news_unit,
+                settings.news_stale_minutes,
+                settings.news_status_path,
             ),
             asyncio.to_thread(read_pulse, settings.pulse_path),
         )

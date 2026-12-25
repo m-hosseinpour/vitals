@@ -227,6 +227,7 @@ class Settings:
     pulse_path: str
     news_unit: str
     news_stale_minutes: int
+    news_status_path: str
     cache_ttl: int
     retry_after: int
     http_timeout: float
@@ -391,6 +392,9 @@ def load_settings() -> Settings:
     # the staleness limit is a setting rather than a value inferred here.
     news_unit = _text("VITALS_NEWS_UNIT")
     news_stale_minutes = _int("VITALS_NEWS_STALE_MINUTES", 30, low=5, high=10_080)
+    # Optional record of the sender's last completed run. Empty keeps the card
+    # systemd-only; a configured path is read on every request and fails closed.
+    news_status_path = _text("VITALS_NEWS_STATUS_PATH")
 
     session_idle_hours = _int("VITALS_SESSION_IDLE_HOURS", 168, low=1, high=720)
     session_max_hours = _int("VITALS_SESSION_MAX_HOURS", 720, low=1, high=8760)
@@ -415,6 +419,7 @@ def load_settings() -> Settings:
         pulse_path=pulse_path,
         news_unit=news_unit,
         news_stale_minutes=news_stale_minutes,
+        news_status_path=news_status_path,
         cache_ttl=_int("VITALS_CACHE_TTL", 30, low=5, high=3600),
         retry_after=_int("VITALS_RETRY_AFTER", 120, low=5, high=3600),
         http_timeout=_float("VITALS_HTTP_TIMEOUT", 12, low=2, high=60),
