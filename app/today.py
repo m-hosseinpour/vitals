@@ -8,6 +8,7 @@ from datetime import datetime
 from hijridate import Gregorian as HijriGregorian
 
 from .formatting import TEHRAN
+from .iran_hijri import gregorian_to_hijri
 
 WEEKDAYS = (
     "دوشنبه",
@@ -121,9 +122,14 @@ def read_today(moment: datetime | None = None) -> Today:
     jy, jm, jd = _gregorian_to_jalali(
         gregorian_date.year, gregorian_date.month, gregorian_date.day
     )
-    hijri = HijriGregorian(
-        gregorian_date.year, gregorian_date.month, gregorian_date.day
-    ).to_hijri()
+    iranian_hijri = gregorian_to_hijri(gregorian_date)
+    if iranian_hijri is not None:
+        h_year, h_month, h_day = iranian_hijri
+    else:
+        fallback = HijriGregorian(
+            gregorian_date.year, gregorian_date.month, gregorian_date.day
+        ).to_hijri()
+        h_year, h_month, h_day = fallback.year, fallback.month, fallback.day
 
     return Today(
         weekday=WEEKDAYS[current.weekday()],
@@ -134,8 +140,8 @@ def read_today(moment: datetime | None = None) -> Today:
             year=gregorian_date.year,
         ),
         lunar=DateLabel(
-            day=hijri.day,
-            month=HIJRI_MONTHS[hijri.month - 1],
-            year=hijri.year,
+            day=h_day,
+            month=HIJRI_MONTHS[h_month - 1],
+            year=h_year,
         ),
     )
