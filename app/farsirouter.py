@@ -41,6 +41,7 @@ _AVAILABLE_USD_KEYS = (
 class FarsiRouterCredit:
     label: str
     wallet_url: str
+    key_env: str
     configured: bool
     state: str
     available: float | None
@@ -197,6 +198,7 @@ def analyze(
     return FarsiRouterCredit(
         label="",
         wallet_url="",
+        key_env="",
         configured=True,
         state=state,
         available=available,
@@ -209,13 +211,19 @@ def analyze(
 def _with_label(
     credit: FarsiRouterCredit, config: FarsiRouterConfig
 ) -> FarsiRouterCredit:
-    return replace(credit, label=config.label, wallet_url=config.wallet_url)
+    return replace(
+        credit,
+        label=config.label,
+        wallet_url=config.wallet_url,
+        key_env=config.key_env,
+    )
 
 
 def _unconfigured(config: FarsiRouterConfig) -> FarsiRouterCredit:
     return FarsiRouterCredit(
         label=config.label,
         wallet_url=config.wallet_url,
+        key_env=config.key_env,
         configured=False,
         state="unknown",
         available=None,
@@ -234,6 +242,7 @@ def _unavailable(
     return FarsiRouterCredit(
         label=config.label,
         wallet_url=config.wallet_url,
+        key_env=config.key_env,
         configured=True,
         state="unknown",
         available=None,
@@ -301,9 +310,9 @@ class FarsiRouterService:
     dashboard's refresh button — skips both waits.
     """
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, config: FarsiRouterConfig) -> None:
         self._settings = settings
-        self._config = settings.farsirouter
+        self._config = config
         self._client = httpx.AsyncClient(
             timeout=httpx.Timeout(settings.http_timeout),
             follow_redirects=False,

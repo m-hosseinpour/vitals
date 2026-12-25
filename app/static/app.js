@@ -60,7 +60,7 @@
   const PANEL_NAMES = {
     go: "OpenCode Go",
     chatgpt: "ChatGPT",
-    avalai: "AvalAI",
+    farsirouter: "فارسی روتر",
     credit: "کارت اعتبار",
     system: "تاریخ و وضعیت ماشین",
   };

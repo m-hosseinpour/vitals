@@ -609,19 +609,26 @@
 {% endmacro %}
 
 {% macro credit_provider_select(providers, selected) %}
-<select class="credit-select" data-credit-provider aria-label="انتخاب کارت اعتبار">
-  {% for value, label in providers %}
-    <option value="{{ value }}"{% if value == selected %} selected{% endif %}>{{ label }}</option>
-  {% endfor %}
-</select>
+<span class="credit-provider-control">
+  <select class="credit-select" data-credit-provider aria-label="انتخاب کارت اعتبار">
+    {% for value, label in providers %}
+      <option value="{{ value }}"{% if value == selected %} selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <span class="credit-company">شرکت</span>
+</span>
 {% endmacro %}
 
-{% macro farsirouter_card(account, providers, selected) %}
+{% macro farsirouter_card(account, providers=None, selected="", with_select=true) %}
 <article class="account farsirouter-card">
   <div class="account-head">
     <div class="account-title">
       <span class="account-icon">{{ farsirouter_icon() }}</span>
-      {{ credit_provider_select(providers, selected) }}
+      {% if with_select %}
+        {{ credit_provider_select(providers, selected) }}
+      {% else %}
+        <h2>{{ account.label }}</h2>
+      {% endif %}
     </div>
     <div class="account-tools">
       <span class="chip chip-{{ account.chip_tone }}"><span class="chip-dot"></span>{{ account.chip_text }}</span>
@@ -644,7 +651,7 @@
       <p class="empty-hint">
         از <a href="{{ account.wallet_url }}" target="_blank" rel="noopener noreferrer">پنل فارسی روتر</a>
         یک کلید API نامحدود بسازید (کلید محدود به مدل، ارائه‌دهنده، مسیر یا بودجه موجودی را نمی‌بیند)،
-        مقدار <code dir="ltr">FARSIROUTER_API_KEY</code> را در فایل
+        مقدار <code dir="ltr">{{ account.key_env }}</code> را در فایل
         <code dir="ltr">.env</code> بگذارید و سرویس را دوباره راه‌اندازی کنید.
       </p>
     </div>

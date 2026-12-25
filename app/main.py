@@ -21,7 +21,6 @@ from starlette.middleware.sessions import SessionMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import auth
-from .avalai import AccountCredit, CreditService
 from .chatgpt import ChatGptService
 from .commandcode import CommandCodeService
 from .config import CREDIT_PROVIDERS, Settings, load_settings
@@ -107,7 +106,7 @@ async def _read_form(request: Request) -> FormData | None:
 
 def _latest(
     accounts: tuple[
-        AccountCredit | HormouzCredit | TarsCredit | FarsiRouterCredit, ...
+        HormouzCredit | TarsCredit | FarsiRouterCredit, ...
     ],
 ):
     stamps = [
@@ -127,21 +126,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        app.state.credit = CreditService(settings)
         app.state.commandcode = CommandCodeService(settings)
         app.state.chatgpt = ChatGptService(settings)
         app.state.hormouz = HormouzService(settings)
         app.state.tars = TarsService(settings)
-        app.state.farsirouter = FarsiRouterService(settings)
+        app.state.farsirouter_personal = FarsiRouterService(
+            settings, settings.farsirouter_personal
+        )
+        app.state.farsirouter_company = FarsiRouterService(
+            settings, settings.farsirouter_company
+        )
         try:
             yield
         finally:
-            await app.state.credit.aclose()
             await app.state.commandcode.aclose()
             await app.state.chatgpt.aclose()
             await app.state.hormouz.aclose()
             await app.state.tars.aclose()
-            await app.state.farsirouter.aclose()
+            await app.state.farsirouter_personal.aclose()
+            await app.state.farsirouter_company.aclose()
 
     app = FastAPI(
         title="Vitals",
@@ -154,7 +157,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     credit_labels = {
         "hormouz": settings.hormouz.label,
         "tars": settings.tars.label,
-        "farsirouter": settings.farsirouter.label,
+        "farsirouter": settings.farsirouter_company.label,
     }
     credit_provider_options = [
         (name, credit_labels[name]) for name in CREDIT_PROVIDERS
@@ -164,7 +167,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if provider == "tars":
             return await request.app.state.tars.summary(live=live)
         if provider == "farsirouter":
-            return await request.app.state.farsirouter.summary(live=live)
+            return await request.app.state.farsirouter_company.summary(live=live)
         return await request.app.state.hormouz.summary(live=live)
 
     @app.get("/", response_class=HTMLResponse)
@@ -198,13 +201,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "live_failed": _live_failed(live, chatgpt),
         }
 
-    async def panel_avalai(request: Request, live: bool) -> tuple[str, dict]:
-        accounts = await request.app.state.credit.summary(live=live)
-        return "panels/avalai.html", {
-            "accounts": accounts,
-            "packages_url": settings.packages_url,
-            "updated_at": _latest(accounts),
-            "live_failed": _live_failed(live, *accounts),
+    async def panel_farsirouter(request: Request, live: bool) -> tuple[str, dict]:
+        credit = await request.app.state.farsirouter_personal.summary(live=live)
+        return "panels/farsirouter.html", {
+            "credit": credit,
+            "updated_at": _latest((credit,)),
+            "live_failed": _live_failed(live, credit),
         }
 
     async def panel_credit(request: Request, live: bool) -> tuple[str, dict]:
@@ -242,7 +244,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     panels = {
         "commandcode": panel_commandcode,
         "chatgpt": panel_chatgpt,
-        "avalai": panel_avalai,
+        "farsirouter": panel_farsirouter,
         "credit": panel_credit,
         "system": panel_system,
     }

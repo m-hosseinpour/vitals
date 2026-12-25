@@ -235,6 +235,20 @@ code {
   opacity: 0.55;
 }
 
+.credit-provider-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.credit-company {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
 .credit-select {
   font-family: inherit;
   font-size: 0.95rem;

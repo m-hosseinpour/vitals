@@ -166,6 +166,7 @@ class FarsiRouterConfig:
     label: str
     endpoint: str
     wallet_url: str
+    key_env: str
 
 
 @dataclass(frozen=True)
@@ -233,7 +234,8 @@ class Settings:
     personal: AccountConfig
     hormouz: HormouzConfig
     tars: TarsConfig
-    farsirouter: FarsiRouterConfig
+    farsirouter_personal: FarsiRouterConfig
+    farsirouter_company: FarsiRouterConfig
     chatgpt: ChatGptConfig
     go_endpoint: str
     go_proxy: str
@@ -313,7 +315,8 @@ def load_settings() -> Settings:
         "FARSIROUTER_WALLET_URL",
         _text("FARSIROUTER_WALLET_URL", DEFAULT_FARSIROUTER_WALLET_URL),
     )
-    farsirouter_key = _api_key("FARSIROUTER_API_KEY")
+    farsirouter_personal_key = _api_key("FARSIROUTER_PERSONAL_API_KEY")
+    farsirouter_company_key = _api_key("FARSIROUTER_COMPANY_API_KEY")
 
     # ChatGPT has no API key; the card exchanges this web session cookie for a
     # fresh access token. The endpoints are internal and may move, so both stay
@@ -433,11 +436,19 @@ def load_settings() -> Settings:
             endpoint=tars_endpoint,
             wallet_url=tars_wallet_url,
         ),
-        farsirouter=FarsiRouterConfig(
-            key=farsirouter_key,
-            label=_text("FARSIROUTER_LABEL", "فارسی روتر"),
+        farsirouter_personal=FarsiRouterConfig(
+            key=farsirouter_personal_key,
+            label=_text("FARSIROUTER_PERSONAL_LABEL", "فارسی روتر — شخصی"),
             endpoint=farsirouter_endpoint,
             wallet_url=farsirouter_wallet_url,
+            key_env="FARSIROUTER_PERSONAL_API_KEY",
+        ),
+        farsirouter_company=FarsiRouterConfig(
+            key=farsirouter_company_key,
+            label=_text("FARSIROUTER_COMPANY_LABEL", "فارسی روتر"),
+            endpoint=farsirouter_endpoint,
+            wallet_url=farsirouter_wallet_url,
+            key_env="FARSIROUTER_COMPANY_API_KEY",
         ),
         chatgpt=ChatGptConfig(
             cookie=chatgpt_cookie,
