@@ -1334,6 +1334,10 @@ input:focus-visible {
     border-inline-end: 0;
     border-bottom: 1px solid var(--line);
   }
+
+  .today-dates {
+    flex-direction: column;
+  }
 }
 
 /* Three quota columns get too narrow for the reset line; stack the windows as
