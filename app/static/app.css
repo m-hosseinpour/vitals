@@ -244,7 +244,7 @@ code {
   background: var(--surface-2);
   border: 1px solid var(--line-strong);
   border-radius: 10px;
-  min-height: 34px;
+  min-height: 32px;
   max-width: 100%;
   padding: 4px 8px;
   cursor: pointer;
